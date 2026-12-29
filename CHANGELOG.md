@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.0-beta.1
+
+- First public test version. Not tried yet: DC fast charging and a car with its original battery. Tell us what works and what does not.
+
 ## 1.0.0-rc.6
 
 - Open source under the MIT licence, with a new package name (`nl.tripletdash.app`). It installs next to older test versions: save a backup in the old one, load it in the new one, then remove the old one.
