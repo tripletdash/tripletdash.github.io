@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.0-beta.2
+
+- Adapters that do not know silent mode (`ATCSM1`), such as the Veepeak OBDCheck BLE, are no longer refused. Found in a log sent by an owner.
+- The adapter test now checks every command the app needs.
+
 ## 1.0.0-beta.1
 
 - First public test version. Not tried yet: DC fast charging and a car with its original battery. Tell us what works and what does not.

@@ -14,6 +14,12 @@ test('adapter test: verdicts',async()=>{
  a.equal(await verdict(nothing,[cell,other,other]),'Limited')
  a.equal(await verdict(/^ATC(RA|M7|F3)/,[cell,other,'BUFFER FULL']),'Limited')
 })
+test('Veepeak OBDCheck BLE, as measured by an owner: suitable, with a remark',async()=>{
+ const r=await examineDongle(sim(/^ATCSM1/,['373C8C87F910E180006','STOPPED']).ask);a.equal(r.verdict,'Good');a.equal(r.quiet,false)
+ a.equal((await examineDongle(sim(nothing,[cell]).ask)).quiet,true)
+ // A setup command the app really needs: then the test may not say it is suitable.
+ a.equal(await verdict(/^ATCAF0/,[cell]),'Bad')
+})
 test('the blue TDA81 copy, as measured on a car, is unsuitable',async()=>{
  const s=sim(/^AT(CM7|CRA|CF|MA|SH|FC)/,[]),r=await examineDongle(s.ask)
  a.equal(r.verdict,'Bad');a.deepEqual([r.filter,r.listen,r.codes,r.data],[false,false,false,false])

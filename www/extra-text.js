@@ -46,6 +46,7 @@ regained:['terug','regained','zurück','récupéré'],price:['Stroomprijs per kW
  healthFixed:["Is er een extra accumodule ingebouwd, dan kan dit een vaste waarde zijn.", "With an added battery module this can be a fixed value.", "Mit einem zusätzlichen Akkumodul kann das ein fester Wert sein.", "Avec un module de batterie ajouté, cela peut être une valeur fixe."],
  dongleOther:["Getest: Vgate iCar Pro. Eigenaren gebruiken ook de OBDLink LX en MX+.", "Tested: Vgate iCar Pro. Owners also use the OBDLink LX and MX+.", "Getestet: Vgate iCar Pro. Besitzer nutzen auch OBDLink LX und MX+.", "Testé : Vgate iCar Pro. Des propriétaires utilisent aussi OBDLink LX et MX+."],
  dongleNoCodes:["Beperkt: rijgegevens werken, foutcodes lezen niet.", "Limited: driving data works, reading fault codes does not.", "Eingeschränkt: Fahrdaten gehen, Fehlercodes lesen nicht.", "Limité : les données de conduite marchent, pas la lecture des défauts."],
+ dongleLoud:["Kent de stille modus niet. Dat is geen probleem.", "Does not know silent mode. That is no problem.", "Kennt den stillen Modus nicht. Das ist kein Problem.", "Ne connaît pas le mode silencieux. Ce n’est pas un problème."],
  chargeTo:["Laden tot", "Charge to", "Laden bis", "Charger à"],
  chargeLeft:["Nog", "Left", "Noch", "Reste"],
  chargeAt:["Klaar om", "Ready at", "Fertig um", "Prêt à"],

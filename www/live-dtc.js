@@ -170,7 +170,7 @@
     return await work()
    }finally{
     try{
-     for(const c of [...(this.flow?['ATFCSM0']:[]),'ATCAF0','ATCSM1'])await this.command(c)
+     for(const c of [...(this.flow?['ATFCSM0']:[]),'ATCAF0',...(this.elm.loud?[]:['ATCSM1'])])await this.command(c)
      restored=true
     }catch{}
     this.elm.release(restored)

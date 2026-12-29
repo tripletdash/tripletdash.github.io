@@ -10,7 +10,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 // ---- The download button points straight at the APK of the newest release.
 async function release(){
  const file=process.env.RELEASE;if(!file||!existsSync(file))return null
- const r=JSON.parse(await readFile(file,'utf8')||'null'),apk=r?.assets?.find(a=>a.name.endsWith('.apk'))
+ const r=JSON.parse((await readFile(file,'utf8')).trim()||'null'),apk=r?.assets?.find(a=>a.name.endsWith('.apk'))
  return apk?{url:apk.browser_download_url,version:r.tag_name.replace(/^v/,''),size:apk.size,sha:(apk.digest||'').replace('sha256:',''),date:r.published_at,page:r.html_url,test:r.prerelease}:null
 }
 const newest=await release(),langs={en:{dir:'',manual:'manual/',report:'report/'},nl:{dir:'nl/',manual:'nl/handleiding/',report:'nl/melden/'}}
@@ -48,7 +48,7 @@ const code=await QR.toString(home,{type:'svg',margin:0})
 for(const lang of Object.keys(langs)){
  const t=JSON.parse(await readFile('site/content/home.'+lang+'.json','utf8')),{dir,manual:where,report:form}=langs[lang],alt=langs[lang==='en'?'nl':'en'],up='../'.repeat(dir.split('/').length-1),upM='../'.repeat(where.split('/').length-1)
  const write=async(d,h)=>{await mkdir('_site/'+d,{recursive:true});await writeFile('_site/'+d+'index.html',h)}
- await write(dir,page(t,up,dir,alt.dir,t.title,`<main><section class="hero wrap"><div><h1>${esc(t.h1)}</h1><p class="lead">${esc(t.lead)}</p>${download(t)}
+ await write(dir,page(t,up,dir,alt.dir,t.title,`<main><section class="hero wrap"><div><h1>${esc(t.h1).replace(/i-MiEV|C-Zero/g,"<span class=\"nb\">$&</span>")}</h1><p class="lead">${esc(t.lead)}</p>${download(t)}
 <ul class="facts">${t.facts.map(x=>'<li>'+x+'</li>').join('')}</ul><div class="qr">${code}<span>${t.qr}</span></div></div>${picture(up,lang,'dashboard',t.parts[3].alt,false)}</section>
 <div>${t.parts.map(x=>`<section class="part wrap"><div><h2>${esc(x.h)}</h2><p>${esc(x.p)}</p></div><div class="pic">${picture(up,lang,x.img,x.alt)}</div></section>`).join('\n')}</div>
 <section class="band"><div class="wrap"><h2>${t.looks}</h2><p>${t.looksInfo}</p><div class="strip">${['light','eighties','future','classic'].map(x=>picture(up,lang,'look-'+x,x)).join('')}</div>${picture(up,lang,'radio',t.looks)}</div></section>

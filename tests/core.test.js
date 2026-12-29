@@ -51,8 +51,13 @@ test('overflow, timeout, adapterfouten',()=>{
  for(const s of ['X'.repeat(513),'BUFFER FULL\r','CAN ERROR\r','STOPPED\r>'])a.throws(()=>simulated(true).e.feed(s,3))
  a.throws(()=>simulated(false).e.next(7000,false))
 })
-test('geen monitor zonder stille modus',()=>{
- const {e}=simulated(false);e.pending='ATCSM1';a.throws(()=>e.feed('?\r>',0))
+test('an adapter without silent mode still works, one without raw frames does not',()=>{
+ // Measured on a Veepeak OBDCheck BLE: "ELM327 V1.5", everything OK except ATCSM1.
+ const p=new Pack(),e=new Elm(()=>{},()=>{},p),tx=[]
+ for(let i=0;i<40&&tx.at(-1)!=='ATMA';i++){const c=e.next(0,false);tx.push(c);if(c!=='ATMA')e.feed(({ATZ:'ELM327 V1.5',ATI:'ELM327 V1.5',ATRV:'13.1V',STI:'?',ATCSM1:'?'})[c]||'OK',1),e.feed('\r\r>',1)}
+ a.equal(tx.at(-1),'ATMA');a.equal(e.loud,true);a.ok(e.ready)
+ e.feed('373C8C87F910E180006\r',2);a.equal(p.get('V',3),360.8)
+ const {e:other}=simulated(false);other.pending='ATCAF0';a.throws(()=>other.feed('?\r>',0));a.ok(!other.loud)
 })
 test('klimaat en bereik alleen bij voldoende data',()=>{
  const p=new Pack()

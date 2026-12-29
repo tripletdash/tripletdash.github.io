@@ -40,7 +40,7 @@ test('clearing is offered only for the listed ECUs, never for brakes, steering, 
 })
 
 // Simulated ELM327 with a car behind it. Virtual clock, 40 ms poll like the app.
-function bench({stn=false,car={},ecu={},mute=()=>false}={}){
+function bench({stn=false,no=null,car={},ecu={},mute=()=>false}={}){
  const state={gear:'50',speed:'0000',charge:'00',...car}
  const modules={751:{rx:'752',codes:[0xd113],status:0xe0},761:{rx:'762',codes:[0x1ac6,0xd926,0xd073,0x1aa7],status:0x20},...ecu}
  let t=0,rx='',header='',filter='',monitoring='',caf=false,mask='7FF'
@@ -92,7 +92,7 @@ function bench({stn=false,car={},ecu={},mute=()=>false}={}){
   if(c==='STI'){rx+=stn?'STN1110\r>':'?\r>';return}
   if(c==='ATRV'){rx+='12.6V\r>';return}
   if(c==='ATI'){rx+='ELM327 V2.3\r>';return}
-  rx+=(/^(AT|ST)/.test(c)?['OK']:answer(c)).join('\r')+'\r\r>'
+  rx+=(/^(AT|ST)/.test(c)?[no?.test(c)?'?':'OK']:answer(c)).join('\r')+'\r\r>'
  }
  const timers=[]
  const tick=()=>{
@@ -181,4 +181,10 @@ test('12 V reading repeats every 30 s without disturbing the rotation',()=>{
  const b=bench();b.run(60);const n=b.sent.filter(x=>x.c==='ATRV').length
  b.run(2300);const more=b.sent.filter(x=>x.c==='ATRV').length-n
  a.ok(more>=2&&more<=4,String(more));a.equal(b.pack.get('aux',b.now()),12.6)
+})
+test('an adapter without silent mode reads fault codes and then listens again without a reset',async()=>{
+ const b=bench({no:/^ATCSM1$/});b.run(60);a.ok(b.elm.loud)
+ const r=await b.drive(b.job().scan([by('BMU')]));a.equal(r.modules[0].codes.length,4)
+ const from=b.sent.length;b.run(60);a.equal(b.elm.failure,null)
+ a.equal(b.sent.filter(x=>x.c==='ATCSM1').length,1);a.ok(b.sent.slice(from).some(x=>x.c==='ATMA'));a.ok(!b.sent.slice(from).some(x=>x.c==='ATZ'))
 })

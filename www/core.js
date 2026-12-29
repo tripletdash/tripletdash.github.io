@@ -298,6 +298,8 @@ class Elm {
     }
     else if(this.exact&&/^ATC[FM]/.test(c)&&!/(^|\s)OK$/.test(ans))throw Error('ADAPTER_FILTER')
     else if(/^ATC[FM]/.test(c)&&!/(^|\s)OK$/.test(ans)){this.q=[];if(this.grouped)this.dropGroups();this.fixMask=false;this.rotate(t)}
+    // Silent mode is an extra precaution. Many adapters do not know the command and still listen well.
+    else if(c==='ATCSM1'&&!/(^|\s)OK$/.test(ans)){this.loud=true;this.log('INFO no silent mode')}
     else if(c!=='ATZ'&&!/(^|\s)OK$/.test(ans))throw Error(c+' geweigerd '+ans)
    }else if(ch==='\r'||ch==='\n'){if(this.buf)this.line(t)}
    else if((this.buf+=ch).length>512)throw Error('RX overflow')

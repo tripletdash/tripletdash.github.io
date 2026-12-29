@@ -186,6 +186,7 @@ function drawDongle(){
  const mark=x=>x==null?'—':x?'✓':'✗',rows=[]
  if(r.verdict!=='Busy')for(const [k,x] of [['Filter',r.filter],['Listen',r.listen],['Codes',r.codes],['Data',r.data]])rows.push(add('div',mark(x)+' '+xt('dongle'+k)))
  if(['Bad','Limited'].includes(r.verdict))rows.push(add('small',xt('dongleOther')))
+ else if(r.quiet===false)rows.push(add('small',xt('dongleLoud')))
  box.replaceChildren(add('b',xt('dongle'+r.verdict),r.verdict),...rows)
 }
 $('dongleTest').onclick=testDongle

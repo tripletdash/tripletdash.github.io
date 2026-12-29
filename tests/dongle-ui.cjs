@@ -7,7 +7,7 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),shots=pro
    poll:async()=>{const d=data+(mon&&kind!=='silent'&&!data?'373B6B67D510D780016\r':'');data='';return {state,detail:'',devices:{},data:d,busy:false}},
    send:async({cmd})=>{sent.push(cmd);if(cmd===' '){mon=false;data='STOPPED\r\r>';return}
     if(cmd==='ATMA'&&kind!=='copy'){mon=true;return}
-    data=(cmd==='STI'||kind==='copy'&&/^AT(CM7|CRA|CF|MA|SH|FC)/.test(cmd)?'?':cmd==='ATRV'?'12.6V':cmd==='ATI'?'ELM327 V2.1':'OK')+'\r\r>'}},
+    data=(cmd==='STI'||kind==='loud'&&cmd==='ATCSM1'||kind==='copy'&&/^AT(CM7|CRA|CF|MA|SH|FC)/.test(cmd)?'?':cmd==='ATRV'?'12.6V':cmd==='ATI'?'ELM327 V2.1':'OK')+'\r\r>'}},
    CarScreen:{music:async()=>({}),awake:async()=>{}},CarNav:{info:async()=>({installed:false}),disconnect:async()=>{},page:async()=>({page:'-1'}),barState:async()=>({allowed:false})}}}})
  await p.route('http://localhost/**',r=>r.fulfill({path:(process.env.IMIEV_WEB||'www')+'/'+new URL(r.request().url()).pathname.split('/').pop()}))
  const go=async()=>{await p.goto('http://localhost/index.html');await p.waitForSelector('#modules button',{state:'attached'})}
@@ -20,6 +20,8 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),shots=pro
  await test('silent',/stuurt niets[^]*✓ Filteren[^]*— Meeluisteren/);await p.waitForTimeout(500);a.equal(await p.evaluate(()=>target),null)
  // A good one carries on by connecting, and is then remembered.
  await test('good',/Geschikt[^]*✓ Filteren[^]*✓ Foutcodes/);a.ok(await p.evaluate(()=>!sent.some(c=>/^[0-9]/.test(c))));await p.waitForFunction(()=>localStorage.adapter,null,{timeout:6000});if(shots)await p.screenshot({path:shots+'/dongle-good.png'})
+ // Without silent mode: a remark, and then simply connected.
+ await p.evaluate(()=>{stopRadio()});await test('loud',/Geschikt[^]*✓ Foutcodes[^]*stille modus niet/);await p.waitForFunction(()=>elm?.ready&&elm.loud&&phase.includes("luisteren"),null,{timeout:6000});a.ok(await p.evaluate(()=>badAdapter.hidden));if(shots)await p.screenshot({path:shots+'/dongle-loud.png'})
  // Language switch keeps the result.
  await p.selectOption('#lang','de');a.match(await p.innerText('#dongleResult'),/Geeignet/);await p.selectOption('#lang','nl');await p.evaluate(()=>stopRadio())
  // Capacity: from the car, unless filled in.
