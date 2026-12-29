@@ -1,0 +1,91 @@
+{
+ "lang": "nl",
+ "other": "English",
+ "title": "TripletDash: dashboard- en accu-app voor i-MiEV, iOn en C-Zero",
+ "description": "Gratis Android-app die snelheid, vermogen, elke accucel, laadtijden en foutcodes toont van de Mitsubishi i-MiEV, Peugeot iOn en Citroën C-Zero.",
+ "nav": {
+  "manual": "Handleiding",
+  "source": "Broncode",
+  "forum": "Forum"
+ },
+ "h1": "Zie wat je i-MiEV, iOn of C-Zero echt doet",
+ "lead": "TripletDash maakt van een Android-telefoon of autoradio een duidelijk dashboard. Met elke accucel, de resterende laadtijd en foutcodes in gewone taal.",
+ "download": "Download voor Android",
+ "soon": "De download volgt binnenkort",
+ "soonInfo": "De eerste openbare versie wordt nog getest. De handleiding kun je al lezen.",
+ "meta": "Versie {version} · {size} MB · Android 10 of nieuwer · {date}",
+ "testVersion": "Testversie",
+ "notes": "Wat is er nieuw",
+ "check": "Controleer het bestand (SHA-256)",
+ "read": "Lees de handleiding",
+ "qr": "Scan om deze pagina op je telefoon te openen",
+ "facts": [
+  "Gratis en open source",
+  "Geen account, geen reclame",
+  "Geen internettoestemming"
+ ],
+ "parts": [
+  {
+   "h": "Ken je accu",
+   "p": "Alle celspanningen en temperatuursensoren op één pagina. Wat afwijkt is gemarkeerd, en één zin vertelt of het erg is.",
+   "img": "battery",
+   "alt": "Accupagina met de temperatuur van twaalf modules"
+  },
+  {
+   "h": "Weet wanneer hij vol is",
+   "p": "Het laadscherm opent vanzelf, ook zonder contact. Je ziet de tijd per 10%, de energie, de kosten en het vermogen, met een seintje bij het percentage dat jij kiest.",
+   "img": "charging",
+   "alt": "Laadscherm met een lijst van tijden tot 100 procent"
+  },
+  {
+   "h": "Begrijp foutcodes",
+   "p": "Lees de codes per computer in de auto, met uitleg, mogelijke oorzaken en wat je kunt doen. Wissen kan pas nadat een rapport is bewaard.",
+   "img": "faults",
+   "alt": "Foutcodes per module"
+  },
+  {
+   "h": "Haal je bestemming",
+   "p": "Samen met de gratis app OsmAnd zie je de volgende afslag en hoeveel lading er bij aankomst over is, zonder dataverbinding.",
+   "img": "dashboard",
+   "alt": "Dashboard met navigatie en 43 procent bij aankomst"
+  }
+ ],
+ "looks": "Kies je eigen uiterlijk",
+ "looksInfo": "Van een rustig modern dashboard tot cijfers uit de jaren 80 en klassieke meters, op de telefoon en op de autoradio.",
+ "need": "Wat je nodig hebt",
+ "needList": [
+  "Android 10 of nieuwer",
+  "Een geschikte Bluetooth OBD-dongle. De Vgate iCar Pro is getest; veel heel goedkope kopieën werken niet.",
+  "Vijf minuten voor de eerste keer verbinden"
+ ],
+ "needLink": "Welke dongle past?",
+ "honest": "Goed om te weten",
+ "honestText": "Dit is een onofficiële testversie van en voor eigenaren, ontwikkeld op één i-MiEV uit 2011. De app is niet gemaakt of goedgekeurd door Mitsubishi, Peugeot of Citroën. Vertrouw tijdens het rijden altijd op het dashboard van de auto. De app kan het laden niet stoppen en niets repareren.",
+ "footer": "Gemaakt door Mike81 en andere eigenaren. MIT-licentie. Merknamen zijn van hun eigenaren.",
+ "manualTitle": "Handleiding TripletDash",
+ "manualLead": "Van de eerste verbinding tot het uitlezen van foutcodes. De afbeeldingen tonen de echte app met voorbeeldgegevens.",
+ "toc": "Inhoud",
+ "top": "Naar boven",
+ "report": {
+  "nav": "Probleem melden",
+  "title": "Een probleem melden",
+  "lead": "Werkt er iets niet, klopt de uitleg van een foutcode niet of heb je een idee? Schrijf het hier, in het Nederlands of Engels.",
+  "what": "Wat gebeurde er, of wat zou je graag willen?",
+  "hint": "Wanneer ging het mis en wat zag je? Bij een foutcode die niet klopt: de code, de module en wat er zou moeten staan.",
+  "car": "Auto en bouwjaar",
+  "adapter": "Dongle",
+  "device": "Telefoon of radio, en versie van de app",
+  "optional": "niet verplicht",
+  "mail": "Verstuur per mail",
+  "github": "Plaats op GitHub",
+  "copy": "Kopieer de tekst",
+  "copied": "Gekopieerd. Plak de tekst in een mail aan tripletdash@proton.me.",
+  "empty": "Schrijf iets in het eerste vak.",
+  "mailInfo": "Je mail-app opent met de tekst al ingevuld. Alleen de maker leest het.",
+  "githubInfo": "Openbaar, en je hebt een GitHub-account nodig. Andere eigenaren kunnen ook antwoorden.",
+  "log": "Een logbestand helpt veel. Maak het in de app bij Meer → Verbinding → Logbestand delen en voeg het zelf toe aan je mail.",
+  "privacy": "Deze pagina bewaart niets en verstuurt niets vanzelf.",
+  "none": "Geen mail-app? Kopieer dan de tekst.",
+  "subject": "TripletDash melding"
+ }
+}

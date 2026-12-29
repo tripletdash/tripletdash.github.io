@@ -1,0 +1,17 @@
+{
+  "soc": [
+    "10 2E 61 01 89 91 01 79",
+    "21 30 01 75 04 0D A8 AD",
+    "22 02 4A 01 01 5E 01 5D",
+    "23 01 2B 00 F9 00 FA 00",
+    "24 0F 0F 01 C7 01 21 A1",
+    "25 FE 00 00 01 74 74 7A",
+    "26 64 00 04 00 00 00 00"
+  ],
+  "dtcs": [
+    "10 0E 58 04 1A C6 20 D9",
+    "21 26 20 D0 73 20 1A A7",
+    "22 20 4A 01 01 5E 01 5D"
+  ],
+  "source": "https://myimiev.com/threads/can-buss-mut-and-sae-j2534-pass-through-programming-of-ecus.5244/post-46261"
+}

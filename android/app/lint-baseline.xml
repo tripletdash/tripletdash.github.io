@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.10.1" type="baseline" client="gradle" dependencies="false" name="AGP (8.10.1)" variant="all" version="8.10.1">
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="   for(BluetoothDevice d:adapter.getBondedDevices())" errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="43" column="26" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="    if(ble?d.getType()!=1:d.getType()!=2)found(n,d);" errorLine2="           ~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="44" column="12" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="    if(ble?d.getType()!=1:d.getType()!=2)found(n,d);" errorLine2="                          ~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="44" column="27" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="    adapter.getBluetoothLeScanner().startScan(scan);" errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="51" column="5" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="    if(!adapter.startDiscovery())detail=&quot;Alleen gekoppelde apparaten&quot;;" errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="59" column="9" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="  try{if(scan!=null)adapter.getBluetoothLeScanner().stopScan(scan);}catch(Exception ignored){}" errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="69" column="21" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="   try{adapter.cancelDiscovery();}catch(Exception ignored){}" errorLine2="       ~~~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="73" column="8" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="  try{if(gatt!=null)gatt.close();}catch(Exception ignored){}" errorLine2="                    ~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="80" column="21" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="   if(c.getBoolean(&quot;ble&quot;,true))gatt=d.connectGatt(getContext(),false,new Listener(n),BluetoothDevice.TRANSPORT_LE);" errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="95" column="37" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="    try{if(s!=0||st!=2||!g.discoverServices())fail(n,&quot;GATT &quot;+s+&quot;/&quot;+st);}" errorLine2="                         ~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="118" column="26" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="     if(rx==null||!g.setCharacteristicNotification(rx,true))throw new IOException(&quot;Geen BLE UART&quot;);" errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="138" column="20" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="     if(!g.writeDescriptor(desc))throw new IOException(&quot;CCCD&quot;);" errorLine2="         ~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="142" column="10" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="    busy=true;if(!gatt.writeCharacteristic(tx))throw new IOException(&quot;GATT busy&quot;);" errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="167" column="19" />
+  </issue>
+  <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="    list.put(d.getAddress(),String.valueOf(d.getName()));" errorLine2="                                           ~~~~~~~~~~~">
+    <location file="src/main/java/nl/tripletdash/app/Radio.java" line="176" column="44" />
+  </issue>
+</issues>

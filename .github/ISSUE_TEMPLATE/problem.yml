@@ -1,0 +1,22 @@
+name: Problem, wrong fault code or idea
+description: Something does not work, a text is wrong, or you have an idea. English and Dutch are both fine.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Leave out your address, number plate and chassis number. Rather private? Mail tripletdash@proton.me.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would you like?
+      description: For a wrong fault code, name the code, the module and what it should say. You can drag the log file of the app into this box; have a look at it first.
+    validations: {required: true}
+  - type: input
+    id: car
+    attributes: {label: Car and year, placeholder: i-MiEV 2011, original battery}
+  - type: input
+    id: adapter
+    attributes: {label: Adapter, placeholder: Vgate iCar Pro}
+  - type: input
+    id: device
+    attributes: {label: Phone or radio, and app version, placeholder: Android 14, TripletDash 1.0.0}

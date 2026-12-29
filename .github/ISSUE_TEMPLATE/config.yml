@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report by mail instead
+    url: mailto:tripletdash@proton.me
+    about: For anything you do not want to be public.

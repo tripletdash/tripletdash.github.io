@@ -1,0 +1,12 @@
+node_modules/
+.gradle/
+build/
+android/app/src/main/assets/public/
+local.properties
+*.apk
+*.p12
+*.jks
+*.keystore
+dist/
+_site/
+release.json

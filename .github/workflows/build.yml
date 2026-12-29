@@ -1,0 +1,68 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - run: npm test
+      - name: Command guard
+        run: |
+          mkdir -p /tmp/guard
+          javac -d /tmp/guard android/app/src/main/java/nl/tripletdash/app/Guard.java tests/GuardTest.java
+          java -cp /tmp/guard nl.tripletdash.app.GuardTest
+  apk:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - run: npm ci
+      - run: npm run sync
+      # Only a version tag in this repository gets the real key. Everything else stays unsigned.
+      - name: Signing key
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "No signing key in the repository secrets, see docs/RELEASING.md"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+      - name: Build
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: tripletdash
+        run: sh ./gradlew --no-daemon :app:assembleRelease
+      - name: The app must not have internet access
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt" dump permissions "$apk" | tee permissions.txt
+          ! grep -q 'android.permission.INTERNET' permissions.txt
+          mkdir out && cp "$apk" "out/TripletDash-$(node -p "require('./package.json').version").apk"
+          cd out && sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: TripletDash, path: out}
+      # A draft: a person looks at it and presses Publish.
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --draft --prerelease --title "TripletDash ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md

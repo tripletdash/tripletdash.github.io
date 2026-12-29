@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TripletDash</title>
+  <style>
+    :root {
+      --bg:#070b12; --panel:#0e1522; --panel2:#131d2f; --line:#23324b;
+      --txt:#e8eff8; --muted:#8fa3be; --acc:#22d3ee; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+    }
+    * { box-sizing:border-box; }
+    html, body { margin:0; height:100%; background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    .app { min-height:100dvh; display:flex; flex-direction:column; }
+    header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--warn); }
+    .dot.on { background:var(--ok); box-shadow:0 0 10px var(--ok); }
+    .controls { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    button, select, input { background:var(--panel2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; }
+    button.primary { background:linear-gradient(90deg,#0284c7,#06b6d4); border:none; color:#041018; font-weight:700; }
+    nav { display:flex; gap:6px; padding:8px 14px; background:var(--navbg); border-bottom:1px solid var(--line); overflow-x:auto; }
+    nav button.active { border-color:var(--acc); color:var(--acc); }
+    main { flex:1; padding:12px 14px; max-width:1280px; width:100%; margin:0 auto; }
+    .page { display:none; height:100%; }
+    .page.active { display:block; }
+    .cockpit { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; }
+    .lbl { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .val { font-size:28px; font-weight:800; margin-top:4px; }
+    .bar-wrap { height:12px; border-radius:999px; background:var(--inset); border:1px solid var(--line); overflow:hidden; margin-top:8px; }
+    .bar-fill { height:100%; width:45%; background:linear-gradient(90deg,#22c55e,#eab308,#f97316,#ef4444); transition:width .25s ease; }
+    .svg-box { width:100%; max-height:190px; }
+    .matrix { display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr)); gap:6px; margin-top:10px; }
+    .cell { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px; font-size:11px; text-align:center; }
+    textarea { width:100%; height:220px; background:#06090f; color:#86efac; border:1px solid var(--line); border-radius:10px; padding:10px; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+
+    /* Landscape car radio / head-unit fit (1024x600 / 1280x720) */
+    @media (orientation: landscape) and (max-height: 760px) {
+      .app { height:100dvh; overflow:hidden; }
+      header, nav { padding-top:6px; padding-bottom:6px; }
+      main { padding:8px 12px; overflow:hidden; }
+      #p0.active { display:grid; grid-template-rows:1fr auto; gap:8px; height:100%; }
+      .cockpit { grid-template-columns:1.35fr 1fr 1fr; gap:8px; align-content:stretch; }
+      .val { font-size:22px; }
+      .svg-box { max-height:135px; }
+      .page:not(#p0).active { height:100%; overflow:auto; }
+    }
+  
+main, .page{height:auto!important;overflow:visible!important}
+.app{height:auto!important;overflow:visible!important}
+header{position:sticky;top:0;z-index:1}
+.brand{flex-wrap:wrap}
+nav button{white-space:nowrap}
+.card{min-width:0;overflow-wrap:anywhere;line-height:1.55}
+pre,#summary{white-space:pre-wrap;overflow-wrap:anywhere}
+#drive,#spread{color:var(--acc)}
+#devices{max-width:100%}
+button{min-height:36px}
+@media(max-width:680px){.cockpit{grid-template-columns:1fr!important}header{position:static}}
+</style>
+<link rel="stylesheet" href="cockpit.css"><link rel="stylesheet" href="looks.css"></head>
+<body>
+<div class="app">
+  <header>
+    <div id="gears" aria-hidden="true"></div><span id="gear" class="sr" aria-label="Rijstand">—</span>
+    <button id="naviShow" hidden><svg viewBox="0 0 24 24"><path d="M12 3 20 20l-8-4-8 4z"/></svg></button>
+    <button id="statusBox"><span><span class="dot" id="connDot"></span><span id="statusTxt">Niet verbonden</span></span><small>12V <b id="topAux">—</b></small></button>
+  </header>
+
+  <nav>
+    <button class="active" id="tab0" onclick="openTab(0)"><svg viewBox="0 0 24 24"><path d="M4 16a9 9 0 1 1 16 0M12 13l4-4"/></svg><span>Dashboard</span></button>
+    <button id="tab1" onclick="openTab(1)"><svg viewBox="0 0 24 24"><path d="M4 8h15v9H4zM21 11v3M7 11v3M11 11v3"/></svg><span>Accu</span></button>
+    <button id="tab5" onclick="openTab(5)"><svg viewBox="0 0 24 24"><path d="M13 3 6 13h5l-1 8 8-11h-5z"/></svg><span>Laden</span></button>
+    <button id="tab7" onclick="openTab(7)"><svg viewBox="0 0 24 24"><path d="M4 13h4l2-6 4 11 2-5h4"/></svg><span>Diagnose</span></button>
+    <button id="moreTab"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span data-h="more"></span></button>
+    <div id="more">
+    <button id="tab3" onclick="openTab(3)">Verbinding</button>
+    <button id="tab4" onclick="openTab(4)" data-x="trips"></button>
+    <button id="tab8" onclick="openTab(8)">Techniek</button>
+    <button id="tab6" onclick="openTab(6)" data-h="settings"></button>
+    </div>
+  </nav>
+
+  <main>
+    <section class="page active" id="p0">
+<div id="home">
+ <button id="alarm" hidden><span id="alarmIcon"></span><span><b id="alarmTitle"></b><span id="alarmText"></span></span></button>
+ <div id="dial"><svg id="gauge" viewBox="0 0 280 236" aria-hidden="true"></svg><div id="odo" hidden><small data-x="odo"></small><b id="odoVal"></b></div><strong id="speed">—</strong><span class="unit" data-u="speed">km/h</span><span id="pwrVal">—</span><small id="rpmVal" class="sr"></small><small id="drive" class="sr"></small><small id="direction" class="sr"></small><button id="reach" hidden><output id="reachOut"></output></button></div>
+ <div id="charge" class="card"><b id="socVal">—</b><div class="socbar"><i id="socFill"></i></div><b id="rangeVal">—</b><small id="kwhRem"></small></div>
+ <div id="car" class="card"><div id="lampsLeft"></div><div id="carBox"></div><div id="lampsRight"></div></div>
+ <div id="navi" class="card" hidden>
+  <button id="naviHide"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><span data-n="hide"></span></button>
+  <div id="naviSetup"><b data-n="navigation"></b><p id="naviSetupText"></p><button id="naviAllow" class="primary"></button><button id="naviMap2"></button></div>
+  <div id="naviRoute" hidden><div id="naviArrow"></div><div><b id="naviDist"></b><span id="naviStreet"></span></div><small id="naviEta"></small><div class="navrow"><button id="naviMap"></button></div></div>
+  <div id="naviPick" hidden><div id="naviForm"><input id="naviTo" type="search" maxlength="120" autocomplete="off"><button id="naviGo"></button></div><div class="navrow"><button id="naviHome"></button><button id="naviWork"></button></div><div class="navrow"><button id="naviMap3"></button><button id="naviHide2"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><span data-n="hide"></span></button></div><div id="naviList"></div></div>
+  <div id="barAsk" hidden><p data-n="barInfo"></p><div class="navrow"><button id="barYes" class="primary" data-n="allow"></button><button id="barNo" data-n="barNo"></button></div></div>
+  <button id="naviResume" class="primary" hidden></button>
+  <p id="naviNote" role="status" hidden></p>
+ </div>
+ <div id="climate" class="card"><div id="fan"></div><div><b id="climTitle"></b><small id="climInfo"></small><div id="climSteps"></div></div><div id="climAir"></div></div>
+ <div id="music" class="card" hidden><button id="musicInfo"><b id="musicTitle"></b><small id="musicArtist"></small></button><button id="musicPrev" aria-label="⏮"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14l-10-7z"/></svg></button><button id="musicPlay" aria-label="⏯"><svg viewBox="0 0 24 24"><path class="pl" d="M7 4v16l13-8z"/><path class="pa" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><button id="musicNext" aria-label="⏭"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.500zM4 5v14l10-7z"/></svg></button></div>
+ <div id="minis"><div class="card"><small data-h="usage"></small><b id="miniUsage">—</b><em data-u="usage">kWh/100 km</em></div><div class="card"><small data-h="battery"></small><b id="miniTemp">—</b></div><div class="card"><small data-h="trip"></small><b id="miniTrip">—</b></div></div>
+</div>
+<h2 id="detailsHead" data-h="details"></h2>
+<div class="cockpit" id="cards">
+</div></section>
+<section class="page" id="p5">
+ <div class="card charging"><div><div class="lbl" id="source"></div><div id="chargeTop"><div class="val" id="chargeSoc"></div><div class="val" id="inputPower"></div></div>
+ <progress id="chargeBar" max="100"></progress><button id="chargeNotice" role="alert" hidden></button>
+ <div id="chargeEta"></div></div>
+ <div><div class="trio" id="chargeTiles"></div>
+ <div id="chargePlotBox" hidden><p class="plotHead"><small data-x="chargePower"></small><small id="chargePlotTop"></small></p><div id="chargePlot"></div><p class="plotHead"><small id="chargePlotFrom"></small><small id="chargePlotTo"></small></p></div>
+ <label class="line"><span data-x="chargeAlert"></span><select id="chargeAlert"></select></label><small data-x="chargeAlertInfo"></small>
+ <details id="chargeMore"><summary data-x="chargeMore"></summary><div id="chargerInfo"></div><div id="chargeInfo"></div><p id="chargeTemp"></p><small data-x="atBattery"></small></details></div></div>
+</section>
+<section class="page" id="p6"><div class="card" id="skinCard"><h3 data-x="skinTitle"></h3><div id="styles"></div><div id="skinBox"><b class="lbl" data-x="colorTitle"></b><div id="skins"></div><small data-x="skinInfo"></small></div></div><div class="card" id="parts"><strong data-n="parts"></strong><p data-n="partsInfo"></p><div id="partList"></div>
+ <div id="naviSettings"><p id="barLine"><label><input id="navBar" type="checkbox"> <span data-n="bar"></span></label><small id="barHelp"></small><button id="barAppInfo" data-x="appInfo" hidden></button></p><button id="naviForget"></button></div></div><div class="card" id="iconCard"><p><label class="tick"><input id="matchIcon" type="checkbox"> <span data-x="iconMatch"></span></label></p><small data-x="iconInfo"></small></div><div class="card" id="unitCard"><h3 data-x="unitsTitle"></h3><b class="lbl" data-x="unitDistance"></b><div id="unitDistance" class="choice"><button data-v="km">km · km/h</button><button data-v="mi">mi · mph</button></div><b class="lbl" data-x="temps"></b><div id="unitHeat" class="choice"><button data-v="C">°C</button><button data-v="F">°F</button></div><b class="lbl" data-x="carUnit"></b><div id="unitCar" class="choice"><button data-v="km">km</button><button data-v="mi">mi</button></div><small data-x="carUnitInfo"></small></div><div class="card" id="speedCard"><h3 data-x="speedTitle"></h3><p data-x="speedInfo"></p><div class="stepper"><button id="speedLess" aria-label="−1 km/h">−</button><b id="speedFix"></b><button id="speedMore" aria-label="+1 km/h">+</button></div><small id="speedNow"></small></div>
+<div class="card" id="autoCard"><h3 data-x="autoTitle"></h3><p><label class="tick"><input id="autoConnect" type="checkbox"> <span data-x="autoConnect"></span></label></p>
+ <div id="autoRadio" hidden><p><label class="tick"><input id="autoBoot" type="checkbox"> <span data-x="autoBoot"></span></label></p><p><label class="tick"><input id="autoWake" type="checkbox"> <span data-x="autoWake"></span></label></p><small data-x="autoInfo"></small>
+ <div id="autoAllow" hidden><p data-x="autoAllow"></p><div class="navrow"><button id="autoOverlay" class="primary" data-x="allow"></button><button id="autoAppInfo" data-x="appInfo"></button></div><small data-x="barSteps"></small></div><p><small data-x="autoRadio"></small></p></div></div>
+<div class="card" id="layout">
+ <div id="layout-cards"><div class="lbl">Dashboard indelen</div>
+ <p>Vink kaarten aan en verplaats ze met de pijlen. De volgorde wordt automatisch bewaard.</p>
+ <div id="editor"></div><button id="restore">Standaardindeling</button></div><p><label><input id="autoCharge" type="checkbox" checked> Laadscherm automatisch openen vanuit Dashboard</label></p>
+ <p><label><span data-h="color"></span> <select id="paint"></select></label></p>
+ <p><label><span data-x="night"></span> <select id="night"></select></label></p>
+ <p><label><input id="steerFlip" type="checkbox"> <span data-h="flip"></span></label></p>
+ <p><label><input id="keepAwake" type="checkbox"> <span data-h="awake"></span></label></p>
+ <button class="primary" onclick="openTab(0)">Bekijk dashboard</button>
+</div><div class="card" id="backup"><h3 data-x="backupTitle"></h3><p data-x="backupInfo"></p><div class="navrow"><button id="backupSave" data-x="backupSave"></button><button id="backupLoad" data-x="backupLoad"></button></div><input id="backupFile" type="file" accept=".txt,text/plain" hidden><p id="backupStatus" role="status"></p></div></section>
+    <section class="page" id="p1"></section>
+<section class="page" id="p4"><div class="card trio" id="tripTop"></div>
+<div class="card"><h3 data-x="recent"></h3><div id="tripBars" aria-hidden="true"></div><div id="tripList" class="rows"></div></div>
+<div class="card"><h3 data-x="charges"></h3><div id="chargeList" class="rows"></div><small data-x="atBattery"></small></div>
+<div class="card"><label class="line"><span data-x="price"></span><input id="price" type="text" inputmode="decimal" maxlength="6"></label><button id="clearHistory" data-x="clearHistory"></button></div></section>
+<section class="page" id="p3"><p id="oldView" class="card" data-x="oldView" hidden></p>
+<div class="card" id="firstHelp"><h3 data-x="firstTitle"></h3><ol><li data-x="first1"></li><li data-x="first2"></li><li data-x="first3"></li></ol></div>
+<div class="card" id="badAdapter" hidden><h3 data-x="badAdapter"></h3><p data-x="badAdapterInfo"></p><p data-x="dongleOther"></p></div>
+<div class="card">
+<div class="controls"><button class="primary" id="mineBtn" hidden></button><button id="releaseBtn" data-x="release"></button></div>
+<div class="controls"><button class="primary" onclick="search(true)">BLE</button><button onclick="search(false)">Classic SPP</button></div>
+<p><select id="lang" aria-label="Language"></select> <small id="langNote"></small></p>
+<div class="lbl">Adapter</div>
+<p id="connectHint"></p>
+<select id="devices"></select> <button class="primary" onclick="startRadio()">Verbind</button> <button id="dongleTest" data-x="dongleTest"></button>
+<div id="dongleResult" role="status" hidden></div>
+<p id="info"></p>
+
+
+
+<label>Cellen <select id="cells"><option>88</option><option>80</option></select></label>
+<label>Capaciteit <input id="capacity" type="number" value="16" min="5" max="100" step="0.01"> kWh</label> <small id="capacityNote"></small> <button id="capacityHint" hidden></button>
+</div>
+<div class="card" id="support"><strong data-s="title"></strong><p data-s="info"></p>
+<input id="supportNote" maxlength="300"><button class="primary" id="shareLog" data-s="share"></button> <button id="mailLog" data-x="mail" hidden></button><p id="supportStatus" role="status"></p>
+</div>
+<div class="card" id="about"><h3 data-x="about"></h3><p data-x="aboutInfo"></p><details id="licenses"><summary data-x="licenses"></summary><pre id="licenseText"></pre></details></div></section>
+<section class="page" id="p7"><div class="card" id="dtcSearch"><strong id="searchTitle"></strong><input type="search" id="query" maxlength="40"><div id="searchResults"></div></div></section>
+<section class="page" id="p8">
+<div class="card toolbox">
+<div class="toolrow"><strong id="techBadge"></strong><select id="techGroup"></select>
+</div><small id="techStatus"></small>
+</div>
+<div class="techbody">
+<div class="card chartpanel">
+<div class="toolrow"><select id="trendKey"></select><select id="spanTech"><option value="30">30 s</option><option value="120">2 min</option><option value="600">10 min</option></select></div>
+<div class="toolrow"><strong id="reading"></strong><small id="readingState"></small></div>
+<svg id="trend" viewBox="0 0 480 180" role="img"></svg>
+<div id="aggregate"></div><div id="techInfo"></div>
+</div>
+<div id="techCards"></div></div></section></main></div>
+<script src="languages.js"></script><script src="europe.js"></script><script src="more-terms.js"></script><script src="localize.js"></script><script src="telemetry.js"></script><script src="tech-languages.js"></script><script src="core.js"></script><script src="dongle.js"></script><script src="cockpit.js"></script><script src="home-languages.js"></script><script src="extra-languages.js"></script><script src="extra-text.js"></script><script src="units.js"></script><script src="home.js"></script><script src="looks.js"></script><script src="navi.js"></script><script src="support.js"></script><script src="technical.js"></script><script src="battery.js"></script><script src="drive.js"></script><script src="charge.js"></script><script src="ui.js"></script><script src="live-dtc.js"></script><script src="dtc-nl.js"></script><script src="dtc-en.js"></script><script src="live-languages.js"></script><script src="explain.js"></script><script src="live-panel.js"></script><script src="start.js"></script></body></html>
+
+

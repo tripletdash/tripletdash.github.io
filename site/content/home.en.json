@@ -1,0 +1,91 @@
+{
+ "lang": "en",
+ "other": "Nederlands",
+ "title": "TripletDash: dashboard and battery app for i-MiEV, iOn and C-Zero",
+ "description": "Free Android app that shows speed, power, every battery cell, charging times and fault codes of the Mitsubishi i-MiEV, Peugeot iOn and Citroën C-Zero.",
+ "nav": {
+  "manual": "Manual",
+  "source": "Source code",
+  "forum": "Forum"
+ },
+ "h1": "See what your i-MiEV, iOn or C-Zero is really doing",
+ "lead": "TripletDash turns an Android phone or car radio into a clear dashboard. Every battery cell, the time left while charging, and fault codes in plain language.",
+ "download": "Download for Android",
+ "soon": "The download follows soon",
+ "soonInfo": "The first public version is being tested. You can already read the manual.",
+ "meta": "Version {version} · {size} MB · Android 10 or newer · {date}",
+ "testVersion": "Test version",
+ "notes": "What is new",
+ "check": "Check the file (SHA-256)",
+ "read": "Read the manual",
+ "qr": "Scan to open this page on your phone",
+ "facts": [
+  "Free and open source",
+  "No account, no advertising",
+  "No internet permission"
+ ],
+ "parts": [
+  {
+   "h": "Know your battery",
+   "p": "All cell voltages and temperature sensors on one page. What differs is marked, and one sentence tells you whether it matters.",
+   "img": "battery",
+   "alt": "Battery page with the temperature of twelve modules"
+  },
+  {
+   "h": "Know when it is full",
+   "p": "The charging screen opens by itself, even with the ignition off. It shows the time for every 10 %, the energy, the cost and the power, with an alert at the level you choose.",
+   "img": "charging",
+   "alt": "Charging screen with a list of times up to 100 per cent"
+  },
+  {
+   "h": "Understand fault codes",
+   "p": "Read the codes per control unit with an explanation, what may cause them and what you can do. Clearing is only possible after a saved report.",
+   "img": "faults",
+   "alt": "Fault codes per module"
+  },
+  {
+   "h": "Make it to your destination",
+   "p": "Together with the free app OsmAnd you see the next turn and how much charge is left on arrival, without a data connection.",
+   "img": "dashboard",
+   "alt": "Dashboard with navigation and 43 per cent on arrival"
+  }
+ ],
+ "looks": "Choose your own look",
+ "looksInfo": "From a quiet modern dash to eighties digits and classic dials, for the phone and for the car radio.",
+ "need": "What you need",
+ "needList": [
+  "Android 10 or newer",
+  "A suitable Bluetooth OBD adapter. The Vgate iCar Pro is tested; many very cheap copies do not work.",
+  "Five minutes for the first connection"
+ ],
+ "needLink": "Which adapter fits?",
+ "honest": "Good to know",
+ "honestText": "This is an unofficial test version by and for owners, developed on one i-MiEV from 2011. It is not made or approved by Mitsubishi, Peugeot or Citroën. While driving, always trust the car's own dash. The app cannot stop the charging or repair anything.",
+ "footer": "Made by Mike81 and other owners. MIT licence. Brand names belong to their owners.",
+ "manualTitle": "TripletDash manual",
+ "manualLead": "From the first connection to reading fault codes. The pictures show the real app with example data.",
+ "toc": "Contents",
+ "top": "Back to top",
+ "report": {
+  "nav": "Report a problem",
+  "title": "Report a problem",
+  "lead": "Something does not work, a fault code is explained wrongly, or you have an idea? Write it here, in English or Dutch.",
+  "what": "What happened, or what would you like?",
+  "hint": "When did it go wrong, and what did you see? For a wrong fault code: the code, the module and what it should say.",
+  "car": "Car and year",
+  "adapter": "Adapter",
+  "device": "Phone or radio, and app version",
+  "optional": "optional",
+  "mail": "Send by mail",
+  "github": "Post on GitHub",
+  "copy": "Copy the text",
+  "copied": "Copied. Paste it into a mail to tripletdash@proton.me.",
+  "empty": "Write something in the first box.",
+  "mailInfo": "Your mail app opens with the text ready. Only the maker reads it.",
+  "githubInfo": "Public, and you need a GitHub account. Other owners can answer.",
+  "log": "A log file helps a lot. Make one in the app under More → Connection → Share log file, and add it to your mail yourself.",
+  "privacy": "This page stores and sends nothing by itself.",
+  "none": "No mail app? Copy the text instead.",
+  "subject": "TripletDash report"
+ }
+}

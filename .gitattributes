@@ -1,0 +1,5 @@
+* text=auto
+*.png binary
+*.jar binary
+*.woff binary
+gradlew text eol=lf

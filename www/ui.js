@@ -1,0 +1,220 @@
+'use strict'
+const $=id=>document.getElementById(id),show=(id,s)=>$(id).textContent=local(s)
+const radio=window.Capacitor?.Plugins.Radio
+let tab=0,ble=true,run=0,target=null,elm,pack,tries=0,slow=false,phase='Uit',detail='',batch=0,high=0
+let counts={},rates={},previous={},tick=0,errors=0
+const logs=new Array(12000)
+let seq=0
+function log(s){logs[seq++%logs.length]=new Date().toISOString()+' '+s;if(!/^(TX|RX) /.test(s))noteEvent(logs[(seq-1)%logs.length])}
+function lines(n){return Array.from({length:Math.min(seq,n)},(_,i)=>logs[(Math.max(0,seq-n)+i)%logs.length]).join('\n')}
+function openTab(i){
+ if(!$('p'+i))return
+ autoOpened=false;tab=i
+ chargeDrawn=0
+ for(const n of [0,1,3,4,5,6,7,8])for(const p of ['p','tab'])$(p+n).classList.toggle('active',i===n)
+ render()
+}
+// Empty means: take it from the car.
+const ownCapacity=()=>localStorage.capacity!=null
+for(const id of ['cells','capacity']){
+ const e=$(id),key='value'
+ if(localStorage[id])e[key]=JSON.parse(localStorage[id])
+ e.onchange=()=>{
+  if(id==='capacity'&&(!e.value||!e.checkValidity())){delete localStorage.capacity;e.value=localStorage.capacityAuto||16;return}
+  localStorage[id]=JSON.stringify(e[key])
+  if(id==='cells'&&!target)pack=new Pack(+e.value)
+ }
+}
+if(!ownCapacity()&&localStorage.capacityAuto)$('capacity').value=localStorage.capacityAuto
+pack=new Pack(+$('cells').value)
+function status(s){phase=s;log(s);show('statusTxt',s);show('info',s)}
+async function stopRadio(){
+ ++run;target=null;elm?.abort(Error('DISCONNECTED'));elm=null;pack=new Pack(+$('cells').value);status('Uit')
+ await radio?.stop()
+}
+const delay=ms=>new Promise(r=>setTimeout(r,ms))
+async function search(type){
+ const done=stopRadio(),n=run;ble=type;openTab(3);$('devices').length=0
+ try{
+  await done
+  if(n!==run)return
+  status('Zoeken…')
+  await radio.search({ble})
+  while(n===run&&!target){
+   const o=await radio.poll()
+   if(n!==run)return
+   for(const [id,name] of Object.entries(o.devices))
+    if(!Array.from($('devices').options).some(x=>x.value===id))$('devices').add(new Option(name+' · '+id,id))
+   if(o.state!=='scan'){status(o.detail||($('devices').length?'Kies adapter':'Geen apparaat gevonden'));return}
+   await delay(400)
+  }
+ }catch(e){if(n===run)status(String(e))}
+}
+let lastFrame=0
+function count(id,t,raw){
+ lastFrame=performance.now()
+ // The browser's own clock stands still while the phone sleeps, so count back from the real time.
+ const timestamp=Math.round(Date.now()-(performance.now()-t))
+ const decoded=liveTech.ingest(raw,timestamp)
+ counts[id]=(counts[id]||0)+1
+}
+async function startRadio(){
+ const id=$('devices').value
+ if(!id)return status('Zoek en kies eerst een adapter')
+ const n=++run
+ elm?.abort(Error('DISCONNECTED'));elm=null;pack=new Pack(+$("cells").value);target={id,ble};tries=errors=high=0;counts={};rates={};previous={};tick=performance.now()
+ // What one dongle cannot do says nothing about the next one.
+ if(Elm.adapterId!==id){Elm.adapterId=id;Elm.noGroups=false}
+ slow=false;released=false;lastData=0;$('badAdapter').hidden=true
+ const cells=+$('cells').value
+ let began=0,quick=0
+ while(n===run){
+  try{
+   status((ble?'BLE':'SPP')+' · verbinden')
+   await radio.open(target)
+   let deadline=performance.now()+20000
+   while(n===run){
+    const o=await radio.poll(),t=performance.now()
+    if(n!==run)return
+    detail=o.detail
+    if(o.state==='error'||o.state==='idle')throw Error(detail||'Verbinding weg')
+    if(o.state==='ready'){
+     if(!elm){
+      pack=new Pack(cells);liveTech=new Telemetry('live');elm=new Elm(log,count,pack,slow);began=t
+      lastFrame=t;log(detail);status('Initialisatie')
+     }
+     batch=o.data.length;high=Math.max(high,batch)
+     elm.extra=techFilters()
+     elm.feed(o.data,t)
+     const cmd=elm.next(t,o.busy)
+     // Only a dongle that really delivers car data becomes “my dongle”.
+     if(o.data&&elm.ready&&Object.keys(counts).length)rememberAdapter()
+     if(cmd){
+      if((cmd==='STM'||cmd==='ATMA')&&!phase.includes('luisteren'))status((ble?'BLE':'SPP')+' · luisteren · '+(elm.stn?'STN':'ELM'))
+      await radio.send(cmd==='14FF00'?{cmd,clear:elm.clearTarget}:{cmd})
+     }
+     pack.integrate(t)
+    }else if(t>deadline)throw Error('Bluetooth timeout')
+    await delay(20)
+   }
+  }catch(e){
+   if(n!==run)return
+   // This adapter will never work: do not keep trying.
+   quick=/geweigerd|genegeerd/.test(String(e))&&performance.now()-began<8000?quick+1:0
+   if(/ADAPTER_FILTER/.test(String(e))||quick>=4){log('ADAPTER '+(elm?.adapter||'?'));await stopRadio();$('badAdapter').hidden=false;openTab(3);status(xt('badAdapter'));return}
+   elm?.abort(e);errors++;if(elm?.stn&&/overflow|BUFFER FULL|STF|STM|Filter genegeerd|Monitor geweigerd/i.test(String(e)))slow=true
+   elm=null;pack=new Pack(cells)
+   status(String(e)+' · '+tr('retry')+' '+(++tries))
+   await radio.stop()
+   await delay(Math.min(15000,1000*tries))
+  }
+ }
+}
+// The car reports Ah. That sets the capacity, unless the owner filled in a value.
+function suggestCapacity(){
+ const ah=liveTech.channels.Ah?.x,button=$('capacityHint'),field=$('capacity')
+ const kWh=ah>=10&&ah<=250?Math.round(ah*pack.count*.37)/100:null
+ if(kWh&&String(kWh)!==localStorage.capacityAuto)localStorage.capacityAuto=kWh
+ if(!ownCapacity()&&kWh&&document.activeElement!==field&&+field.value!==kWh)field.value=kWh
+ const note=ownCapacity()||!localStorage.capacityAuto?'':xt('capacityAuto')
+ if($('capacityNote').textContent!==note)$('capacityNote').textContent=note
+ button.hidden=kWh==null||!ownCapacity()||Math.abs(kWh-field.value)<=kWh*.1
+ if(button.hidden)return
+ const text=tr('capacity')+' BMU '+ah+' Ah ≈ '+kWh+' kWh · '+wordFor(appText,'use')
+ if(button.textContent!==text)button.textContent=text
+ button.onclick=()=>{delete localStorage.capacity;field.value=kWh;render()}
+}
+// One command at a time, straight to the adapter, with the normal connection closed.
+async function askDongle(command,listen,n){
+ const start=performance.now();let text='',sent=false,stopped=false
+ for(;;){
+  if(n!==run)throw Error('stop')
+  const o=await radio.poll()
+  if(o.state==='error'||o.state==='idle')throw Error(o.detail||'Verbinding weg')
+  if(sent)text+=o.data
+  if(!o.busy){
+   if(!sent){log('TX '+command);await radio.send({cmd:command});sent=true}
+   else if(text.includes('>'))break
+   else if(listen&&!stopped&&(performance.now()-start>listen||text.split('\r').length>40)){stopped=true;await radio.send({cmd:' '})}
+  }
+  if(performance.now()-start>6000)throw Error('Timeout '+command)
+  await delay(20)
+ }
+ const lines=text.split('>')[0].toUpperCase().split(/[\r\n]+/).map(s=>s.trim()).filter(Boolean)
+ for(const s of lines)log('RX '+s)
+ return lines
+}
+let dongleResult=null
+async function testDongle(){
+ const id=$('devices').value||mine?.id
+ if(!id)return status('Zoek en kies eerst een adapter')
+ const type=$('devices').value?ble:mine.ble,was=!!target
+ dongleResult={verdict:'Busy'};$('badAdapter').hidden=true;drawDongle()
+ const done=stopRadio(),n=run
+ // Set while testing, so nothing else starts a connection.
+ ble=type;released=false;target={id,ble}
+ try{
+  await done
+  status(xt('dongleBusy'));await radio.open(target)
+  for(const until=performance.now()+20000;;){
+   if(n!==run)return
+   const o=await radio.poll()
+   if(o.state==='ready')break
+   if(o.state==='error'||o.state==='idle'||performance.now()>until)throw Error(o.detail||'Bluetooth timeout')
+   await delay(50)
+  }
+  dongleResult=await examineDongle((c,listen)=>askDongle(c,listen,n))
+  log('DONGLE '+JSON.stringify(dongleResult))
+ }catch(e){
+  if(n!==run){if(dongleResult?.verdict==='Busy')dongleResult=null;return drawDongle()}
+  dongleResult=null;drawDongle();await stopRadio();return status(String(e))
+ }
+ if(n!==run)return
+ drawDongle()
+ const fine=['Good','NoCodes'].includes(dongleResult.verdict)
+ await stopRadio()
+ // Works, or was connected before: carry on.
+ if(fine||was&&dongleResult.verdict==='Silent'){
+  if(![...$('devices').options].some(x=>x.value===id))$('devices').add(new Option(mine.name,id))
+  $('devices').value=id;startRadio()
+ }
+}
+function drawDongle(){
+ const r=dongleResult,box=$('dongleResult');box.hidden=!r;$('dongleTest').disabled=r?.verdict==='Busy'
+ if(!r)return box.replaceChildren()
+ const add=(tag,text,kind)=>{const e=document.createElement(tag);e.textContent=text;if(kind)e.className=kind;return e}
+ const mark=x=>x==null?'—':x?'✓':'✗',rows=[]
+ if(r.verdict!=='Busy')for(const [k,x] of [['Filter',r.filter],['Listen',r.listen],['Codes',r.codes],['Data',r.data]])rows.push(add('div',mark(x)+' '+xt('dongle'+k)))
+ if(['Bad','Limited'].includes(r.verdict))rows.push(add('small',xt('dongleOther')))
+ box.replaceChildren(add('b',xt('dongle'+r.verdict),r.verdict),...rows)
+}
+$('dongleTest').onclick=testDongle
+function render(){
+ const t=performance.now(),g=k=>pack.get(k,t),fmt=(x,n=1)=>Number.isFinite(x)?x.toFixed(n):'—'
+ const mode=pack.mode(t),p=g('kW'),soc=g('soc'),cap=+$('capacity').value
+ const array=(k,n)=>Array.from({length:n},(_,i)=>g(k+i))
+ const cells=array('c',pack.count),valid=cells.filter(Number.isFinite),temps=array('t',pack.count*.75),ts=temps.filter(Number.isFinite)
+ const lo=Math.min(...valid),hi=Math.max(...valid)
+ suggestCapacity()
+ $('connDot').classList.toggle('on',!!elm)
+ // Only warn when the car really went silent, not when one slow signal is due.
+ const silent=!!elm&&!elm.hold&&phase.includes('luisteren')&&t-lastFrame>8000
+ $('connDot').classList.toggle('silent',silent)
+ show('statusTxt',phase)
+ const line=(elm?.hold?wordFor(appText,'diagBusy'):silent?wordFor(appText,'noData'):'')
+ if(line)$('statusTxt').textContent=line+' · '+$('statusTxt').textContent
+ $('statusTxt').title=$('statusTxt').textContent
+ show('gear',g('gear')||'—')
+ $('gear').dataset.position=g('gear')||''
+ trackDrive(t);drawCharge(t);drawBattery()
+ if(elm)elm.view={page:document.hidden?'away':{1:'battery',5:'charge',8:'tech'}[tab]||'dashboard',off:Object.keys(parts).filter(k=>!homePrefs.show[k])}
+ dashboard(t,mode,g,p,soc,cap,fmt,ts,valid,lo,hi)
+ if(t-tick>=1000){
+  for(const k in counts)rates[k]=(counts[k]-(previous[k]||0))*1000/(t-tick)
+  previous={...counts};tick=t
+ }
+ liveTech.online=!!elm&&phase.includes('luisteren')
+ if(tab===8)renderTech()
+}
+setupCockpit();setupBattery();setupHome();setupTech();setupDrive();setupCharge();setInterval(render,200);render()
+

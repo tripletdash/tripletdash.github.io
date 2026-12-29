@@ -1,0 +1,40 @@
+name: Website
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'scripts/build-site.mjs', 'package-lock.json', '.github/workflows/pages.yml']
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # A release runs on its tag, and the website may only be published from main. So start it there again.
+  again:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions: {actions: write}
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env: {GH_TOKEN: '${{ github.token }}'}
+  # Free accounts can only have a website with a public repository.
+  site:
+    if: github.event_name != 'release' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions: {contents: read, pages: write, id-token: write}
+    environment: {name: github-pages, url: '${{ steps.publish.outputs.page_url }}'}
+    concurrency: {group: pages, cancel-in-progress: true}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm ci
+      - name: Newest published release, test versions included
+        run: gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" --jq '[.[]|select(.draft|not)|select(any(.assets[];.name|endswith(".apk")))][0]' > release.json
+        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: npm run site
+        env: {REPO: '${{ github.repository }}', RELEASE: release.json}
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: _site, include-hidden-files: true}
+      - id: publish
+        uses: actions/deploy-pages@v4

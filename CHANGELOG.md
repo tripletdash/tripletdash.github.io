@@ -1,0 +1,20 @@
+# Changes
+
+## 1.0.0-rc.6
+
+- Open source under the MIT licence, with a new package name (`nl.tripletdash.app`). It installs next to older test versions: save a backup in the old one, load it in the new one, then remove the old one.
+- Website with a download button and a full manual and a page to report a problem, in English and Dutch.
+
+## 1.0.0-rc.5
+
+- New charging screen: time for every 10 %, this session, cost, range per hour, power graph, alert, charger details.
+- Opens by itself once per session. Faster while charging with the ignition off.
+
+## 1.0.0-rc.4
+
+- Test adapter button; clear message for an adapter that cannot work.
+- Capacity follows the car unless you fill it in. Better zero point of the current. Recognises the open source battery module.
+
+## Before that
+
+- Formerly "i-MiEV Connect".
