@@ -19,6 +19,12 @@ De app luistert mee met berichten die de auto toch al verstuurt. Alleen de pagin
 
 **Bijwerken** gaat net zo: download de nieuwe versie en installeer hem over de oude heen. Je ritten en instellingen blijven bewaard.
 
+### Terug naar de vorige versie {#previous}
+
+Elke nieuwe versie heeft een kopie van de vorige bij zich. Werkt er na een update iets niet meer? Ga dan naar **Meer → Verbinding → Vorige versie** en tik op de knop. Je hebt geen internet nodig en houdt je ritten en instellingen. Bovenaan dezelfde pagina staat dan een knop om terug te gaan naar de nieuwe versie.
+
+Start een nieuwe versie helemaal niet, dan biedt de app zelf de vorige aan. Het Bluetooth-deel hoort altijd bij de nieuwe versie. Na de volgende update start de app weer met de nieuwste versie.
+
 ### Je hebt nog i-MiEV Connect of een oudere testversie {#old}
 
 TripletDash heeft een nieuwe interne naam. Android zet hem daarom naast de oude app.
@@ -54,9 +60,10 @@ De auto verstuurt honderden berichten per seconde. Bij een goede dongle kan de a
 
 | Dongle | Ervaring |
 |---|---|
-| Vgate iCar Pro | Getest, werkt goed via BLE en Classic |
+| Vgate iCar Pro | Getest, werkt goed via BLE. Classic werkt ook, maar niet altijd |
+| Vgate vLinker MC+ | Werkt, volgens een eigenaar van een i-MiEV en een C-Zero |
+| Vgate iCar 2 | Werkt, volgens een eigenaar van een iOn uit 2019. Er zijn verschillende uitvoeringen |
 | OBDLink LX, OBDLink MX+ | Veel eigenaren gebruiken hem met andere apps, nog niet getest met TripletDash |
-| Vgate vLinker MC+ | Aangeraden op het i-MiEV-forum, nog niet getest met TripletDash |
 | Blauwe "ELM327 mini" | Het exemplaar dat wij testten werkt **niet** |
 | Wifi-dongles | Werken niet: de app heeft geen netwerktoegang |
 
@@ -212,7 +219,10 @@ In het bestand staan je thuis- en werkadres. Zet het dus niet openbaar online.
 | De dongle staat niet in de lijst | Staan contact en Bluetooth aan en is er toestemming? Koppel hem dan in Android en probeer Classic SPP |
 | Hij verbindt, maar er komen geen getallen | Zet het contact aan. Sluit andere apps die de dongle gebruiken. Doe **Dongle testen** |
 | Het werkte en nu niet meer | Haal de dongle eruit, wacht tien seconden en steek hem er weer in |
+| Classic verbindt niet | Sluit de app op je andere telefoon of radio: de dongle kan maar één verbinding tegelijk aan. Haal hem tien seconden uit de auto en koppel hem opnieuw in Android. BLE is net zo goed |
 | Hij stopt na tien minuten | De auto slaapt. De app verbreekt dan expres de verbinding om de 12V-accu te sparen |
+| De schermen blijven leeg | Werk **Android System WebView** bij in de Play Store |
+| Na een update werkt er iets niet meer | Ga [terug naar de vorige versie](#previous) en meld het ons |
 | Alles gaat traag | Dat ligt vaak aan de dongle. Zet onderdelen uit die je niet gebruikt |
 | Het bereik klopt helemaal niet | Instellingen → Eenheden → het dashboard van de auto |
 | De resterende kWh klopt niet | Controleer de capaciteit op de verbindingspagina |

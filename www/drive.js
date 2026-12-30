@@ -102,6 +102,8 @@ async function autoConnect(){
   if(!target&&!released)status(xt('notFound'))
  }finally{if(autoRun===n)autoRun=0}
 }
+// The phone froze the app for a long time while connected. Let the adapter go; with the screen on, look for it again.
+async function wokeUp(){await stopRadio();status(xt('asleep'));comeBack()}
 async function releaseRadio(){released=true;autoRun=0;await stopRadio();status(xt('released'))}
 // A sleeping car: stop asking, so adapter, 12V battery and other devices are left alone.
 function sleepCheck(t){
@@ -113,6 +115,7 @@ async function drawAuto(set){
  const has=!!device?.autostart;$('autoRadio').hidden=!has
  if(has)try{const s=await device.autostart(set||{});$('autoBoot').checked=s.boot;$('autoWake').checked=s.wake;$('autoAllow').hidden=!(s.boot||s.wake)||s.allowed}catch{$('autoRadio').hidden=true}
 }
+let comeBack=()=>{}
 function setupDrive(){
  setupUnits();$('matchIcon').checked=!!homePrefs.matchIcon;$('matchIcon').onchange=()=>{homePrefs.matchIcon=$('matchIcon').checked;saveHome()};$('iconCard').hidden=!device?.icon
  homePrefs.speedFix=Math.max(-10,Math.min(15,Math.round(+homePrefs.speedFix||0)));homePrefs.night=['on','auto'].includes(homePrefs.night)?homePrefs.night:'off'
@@ -134,8 +137,8 @@ function setupDrive(){
  // The icon changes when the app is left and no car is connected: Android may close the app while doing so.
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!target&&!autoRun&&device?.icon)device.icon({name:iconName()}).catch(()=>{})})
  // Back on screen, or the radio woke up.
- const again=()=>{if(!document.hidden&&homePrefs.auto&&!released&&!target)autoConnect();drawAuto()}
- document.addEventListener('visibilitychange',again);drawAuto();if(homePrefs.auto)setTimeout(again,800)
+ comeBack=()=>{if(!document.hidden&&homePrefs.auto&&!released&&!target)autoConnect();drawAuto()}
+ document.addEventListener('visibilitychange',comeBack);drawAuto();if(homePrefs.auto)setTimeout(comeBack,800)
 }
 const iconName=()=>!homePrefs.matchIcon?'std':homePrefs.style==='modern'?homePrefs.skin:homePrefs.style
 function restoreBackup(x){
@@ -150,11 +153,21 @@ function restoreBackup(x){
  for(const k of Object.keys(parts))$('show-'+k).checked=homePrefs.show[k]
  $('price').value=record.price??'';$('matchIcon').checked=homePrefs.matchIcon;drawPaint();applySkin();applyParts();refreshUnits();translateCharge()
 }
+// The app carries a copy of the version before this one. Switching needs no internet and keeps all data.
+function drawVersion(){
+ const v=window.versions,button=$('versionOld'),can=!!v?.before&&!v.old;$('versionCard').hidden=!can
+ if(!can)return
+ button.textContent=xt('versionUse')+' · '+v.before
+ button.onclick=async()=>{
+  try{localStorage.versionTexts=JSON.stringify({old:xt('versionOld'),back:xt('versionBack')})}catch{}
+  button.disabled=true;saveRecord();await stopRadio().catch(()=>{});v.go(true)
+ }
+}
 function translateDrive(){
  drawUnits()
  for(const e of document.querySelectorAll('[data-x]'))e.textContent=xt(e.dataset.x)
  $('night').replaceChildren(...[['off','nightOff'],['on','nightOn'],['auto','nightAuto']].map(([v,k])=>new Option(xt(k),v)));$('night').value=homePrefs.night
  drawDongle();translateCharge();$('firstHelp').hidden=!!mine;$('mineBtn').hidden=!mine;$('mineBtn').textContent=xt('connectNow')+(mine?' · '+mine.name.split(' · ')[0]:'')
- $('mailLog').hidden=!mailAddress;tripsShape='';drawTrips();drawBattery(true)
+ drawVersion();$('mailLog').hidden=!mailAddress;tripsShape='';drawTrips();drawBattery(true)
 }
 if(typeof module!=='undefined')module.exports={follow,ownUsage,hoursToFull,cleanRecord}

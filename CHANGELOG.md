@@ -1,5 +1,14 @@
 # Changes
 
+## 1.0.0-beta.3
+
+- **Go back to the previous version from within the app**, without internet: More → Connection → Previous version. Trips and settings stay. If a new version does not start at all, the app offers this by itself.
+- Works on older tablets and car radios again. With an old Android System WebView the screens stayed empty and in Dutch.
+- Classic: ends BLE properly first, tries two more ways to connect, stops after a while and tells you what you can do.
+- Starting a connection during the adapter test no longer blocks the test button.
+- When Android puts the app to sleep, it lets go of the adapter after ten minutes instead of keeping it occupied.
+- Manual: cars and adapters confirmed by owners.
+
 ## 1.0.0-beta.2
 
 - Adapters that do not know silent mode (`ATCSM1`), such as the Veepeak OBDCheck BLE, are no longer refused. Found in a log sent by an owner.

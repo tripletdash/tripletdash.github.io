@@ -1,6 +1,7 @@
 'use strict'
 const $=id=>document.getElementById(id),show=(id,s)=>$(id).textContent=local(s)
 const radio=window.Capacitor?.Plugins.Radio
+let dongleResult=null
 let tab=0,ble=true,run=0,target=null,elm,pack,tries=0,slow=false,phase='Uit',detail='',batch=0,high=0
 let counts={},rates={},previous={},tick=0,errors=0
 const logs=new Array(12000)
@@ -29,6 +30,8 @@ if(!ownCapacity()&&localStorage.capacityAuto)$('capacity').value=localStorage.ca
 pack=new Pack(+$('cells').value)
 function status(s){phase=s;log(s);show('statusTxt',s);show('info',s)}
 async function stopRadio(){
+ $('classicHelp').hidden=true
+ if(dongleResult?.verdict==='Busy'){dongleResult=null;drawDongle()}
  ++run;target=null;elm?.abort(Error('DISCONNECTED'));elm=null;pack=new Pack(+$('cells').value);status('Uit')
  await radio?.stop()
 }
@@ -58,28 +61,34 @@ function count(id,t,raw){
  const decoded=liveTech.ingest(raw,timestamp)
  counts[id]=(counts[id]||0)+1
 }
+// Classic tries several ways, one after the other.
+const openLimit=()=>ble?20000:32000
 async function startRadio(){
  const id=$('devices').value
  if(!id)return status('Zoek en kies eerst een adapter')
+ // A test that was still running stops here.
+ if(dongleResult?.verdict==='Busy'){dongleResult=null;drawDongle()}
  const n=++run
  elm?.abort(Error('DISCONNECTED'));elm=null;pack=new Pack(+$("cells").value);target={id,ble};tries=errors=high=0;counts={};rates={};previous={};tick=performance.now()
  // What one dongle cannot do says nothing about the next one.
  if(Elm.adapterId!==id){Elm.adapterId=id;Elm.noGroups=false}
- slow=false;released=false;lastData=0;$('badAdapter').hidden=true
+ slow=false;released=false;lastData=0;$('badAdapter').hidden=$('classicHelp').hidden=true
  const cells=+$('cells').value
  let began=0,quick=0
  while(n===run){
   try{
    status((ble?'BLE':'SPP')+' · verbinden')
-   await radio.open(target)
-   let deadline=performance.now()+20000
+   await radio.open({...target,tidy:true})
+   let deadline=performance.now()+openLimit()
    while(n===run){
     const o=await radio.poll(),t=performance.now()
     if(n!==run)return
     detail=o.detail
+    if(detail==='SLEPT')return wokeUp()
     if(o.state==='error'||o.state==='idle')throw Error(detail||'Verbinding weg')
     if(o.state==='ready'){
      if(!elm){
+      $('classicHelp').hidden=true
       pack=new Pack(cells);liveTech=new Telemetry('live');elm=new Elm(log,count,pack,slow);began=t
       lastFrame=t;log(detail);status('Initialisatie')
      }
@@ -102,6 +111,7 @@ async function startRadio(){
    // This adapter will never work: do not keep trying.
    quick=/geweigerd|genegeerd/.test(String(e))&&performance.now()-began<8000?quick+1:0
    if(/ADAPTER_FILTER/.test(String(e))||quick>=4){log('ADAPTER '+(elm?.adapter||'?'));await stopRadio();$('badAdapter').hidden=false;openTab(3);status(xt('badAdapter'));return}
+   if(!ble&&!elm)$('classicHelp').hidden=false
    elm?.abort(e);errors++;if(elm?.stn&&/overflow|BUFFER FULL|STF|STM|Filter genegeerd|Monitor geweigerd/i.test(String(e)))slow=true
    elm=null;pack=new Pack(cells)
    status(String(e)+' · '+tr('retry')+' '+(++tries))
@@ -144,19 +154,18 @@ async function askDongle(command,listen,n){
  for(const s of lines)log('RX '+s)
  return lines
 }
-let dongleResult=null
 async function testDongle(){
  const id=$('devices').value||mine?.id
  if(!id)return status('Zoek en kies eerst een adapter')
  const type=$('devices').value?ble:mine.ble,was=!!target
- dongleResult={verdict:'Busy'};$('badAdapter').hidden=true;drawDongle()
  const done=stopRadio(),n=run
+ dongleResult={verdict:'Busy'};$('badAdapter').hidden=true;drawDongle()
  // Set while testing, so nothing else starts a connection.
  ble=type;released=false;target={id,ble}
  try{
   await done
-  status(xt('dongleBusy'));await radio.open(target)
-  for(const until=performance.now()+20000;;){
+  status(xt('dongleBusy'));await radio.open({...target,tidy:true})
+  for(const until=performance.now()+openLimit();;){
    if(n!==run)return
    const o=await radio.poll()
    if(o.state==='ready')break
@@ -167,7 +176,7 @@ async function testDongle(){
   log('DONGLE '+JSON.stringify(dongleResult))
  }catch(e){
   if(n!==run){if(dongleResult?.verdict==='Busy')dongleResult=null;return drawDongle()}
-  dongleResult=null;drawDongle();await stopRadio();return status(String(e))
+  dongleResult=null;drawDongle();await stopRadio();if(!type)$('classicHelp').hidden=false;return status(String(e))
  }
  if(n!==run)return
  drawDongle()

@@ -2,9 +2,9 @@
 const {chromium}=require('playwright'),a=require('node:assert/strict'),shots=process.env.SHOTS
 ;(async()=>{const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox']});try{
  const p=await b.newPage({locale:'nl-NL',viewport:{width:412,height:892}}),errors=[];p.on('pageerror',e=>errors.push(String(e.stack)))
- await p.addInitScript(()=>{window.kind='good';window.sent=[];window.opens=0;let state='idle',data='',mon=false
-  window.Capacitor={Plugins:{Radio:{stop:async()=>{state='idle';mon=false},search:async()=>{state='scan'},open:async()=>{opens++;state='ready'},
-   poll:async()=>{const d=data+(mon&&kind!=='silent'&&!data?'373B6B67D510D780016\r':'');data='';return {state,detail:'',devices:{},data:d,busy:false}},
+ await p.addInitScript(()=>{window.kind='good';window.sent=[];window.opens=0;window.lastOpen=null;window.reason='';let state='idle',data='',mon=false
+  window.Capacitor={Plugins:{Radio:{stop:async()=>{state='idle';mon=false},search:async()=>{state='scan'},open:async x=>{opens++;lastOpen=x;state=kind==='refused'?'error':kind==='slow'?'connecting':'ready'},
+   poll:async()=>{const d=data+(mon&&kind!=='silent'&&!data?'373B6B67D510D780016\r':'');data='';return {state,detail:kind==='refused'?'java.io.IOException: read failed, socket might closed or timeout, read ret: -1':reason,devices:{},data:d,busy:false}},
    send:async({cmd})=>{sent.push(cmd);if(cmd===' '){mon=false;data='STOPPED\r\r>';return}
     if(cmd==='ATMA'&&kind!=='copy'){mon=true;return}
     data=(cmd==='STI'||kind==='loud'&&cmd==='ATCSM1'||kind==='copy'&&/^AT(CM7|CRA|CF|MA|SH|FC)/.test(cmd)?'?':cmd==='ATRV'?'12.6V':cmd==='ATI'?'ELM327 V2.1':'OK')+'\r\r>'}},
@@ -24,6 +24,14 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),shots=pro
  await p.evaluate(()=>{stopRadio()});await test('loud',/Geschikt[^]*✓ Foutcodes[^]*stille modus niet/);await p.waitForFunction(()=>elm?.ready&&elm.loud&&phase.includes("luisteren"),null,{timeout:6000});a.ok(await p.evaluate(()=>badAdapter.hidden));if(shots)await p.screenshot({path:shots+'/dongle-loud.png'})
  // Language switch keeps the result.
  await p.selectOption('#lang','de');a.match(await p.innerText('#dongleResult'),/Geeignet/);await p.selectOption('#lang','nl');await p.evaluate(()=>stopRadio())
+ // A connection started during the test: the test ends and its button works again.
+ await p.evaluate(()=>{stopRadio();window.kind='slow'});await p.click('#dongleTest');await p.waitForFunction(()=>dongleResult?.verdict==='Busy');await p.evaluate(()=>{startRadio()});await p.waitForTimeout(300);a.deepEqual(await p.evaluate(()=>[$('dongleResult').hidden,$('dongleTest').disabled,lastOpen.tidy]),[true,false,true])
+ // Classic refused: what to do about it, and gone again once connected.
+ await p.evaluate(()=>{stopRadio();window.kind='refused';ble=false;startRadio()});await p.waitForFunction(()=>!classicHelp.hidden);a.match(await p.innerText('#classicHelp'),/Lukt Classic niet/);a.doesNotMatch(await p.innerText('#info'),/java|socket/);if(shots)await p.screenshot({path:shots+'/classic.png'})
+ await p.evaluate(()=>{stopRadio();window.kind='good';startRadio()});await p.waitForFunction(()=>elm?.ready);a.ok(await p.evaluate(()=>classicHelp.hidden))
+ // The phone slept for a long time: let go, then look for the adapter again.
+ n=await p.evaluate(()=>{homePrefs.auto=false;reason='SLEPT';return opens});await p.waitForFunction(()=>target===null);await p.evaluate(()=>{reason=''});a.match(await p.innerText('#info'),/slaapt/);a.equal(await p.evaluate(()=>opens),n)
+ await p.evaluate(()=>{ble=true;startRadio()});await p.waitForFunction(()=>elm?.ready);
  // Capacity: from the car, unless filled in.
  const ah=x=>p.evaluate(x=>{liveTech.ingest('374B0B400000000'+x+'00',Date.now());render()},x)
  a.equal(await p.inputValue('#capacity'),'16');await ah('B4');a.equal(await p.inputValue('#capacity'),'29.3');a.match(await p.innerText('#capacityNote'),/Automatisch/);await go();a.equal(await p.inputValue('#capacity'),'29.3')

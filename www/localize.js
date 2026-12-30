@@ -16,6 +16,7 @@ function local(s){
  if(s.includes('Zoek opnieuw'))return tr('search')
  if(s.includes('Geen BLE UART'))return 'BLE UART · '+tr('unavailable')
  if(s==='Alleen gekoppelde apparaten')return 'Android · Bluetooth'
+ if(s.startsWith('Error: java.io.IOException: read failed'))s='Error: Classic · Bluetooth'
  if(s==='Verbinding weg')return tr('connectTab')+' · '+tr('off')
  const key=nlKeys.get(s)||aliases[s]
  if(key)return tr(key)
@@ -36,7 +37,7 @@ function initLanguage(){
  const walker=document.createTreeWalker(document.querySelector('.app'),NodeFilter.SHOW_TEXT)
  while(walker.nextNode()){
   const node=walker.currentNode,v=node.nodeValue.trim()
-  if(!v||node.parentElement.closest('#lang,#p1,#p4,#p7,#navi,#speedCard,#unitCard,#iconCard,#autoCard,#backup,#about,#firstHelp,#badAdapter,#chargeTiles,#chargeEta,#chargerInfo,#chargeAlert,#chargePlotBox,#chargeNotice,#dongleTest,#dongleResult,#parts,#climate,#devices,#summary,#stats,#ages,#editor,#info,#logArea'))continue
+  if(!v||node.parentElement.closest('#lang,#p1,#p4,#p7,#navi,#speedCard,#unitCard,#iconCard,#autoCard,#backup,#about,#versionCard,#classicHelp,#firstHelp,#badAdapter,#chargeTiles,#chargeEta,#chargerInfo,#chargeAlert,#chargePlotBox,#chargeNotice,#dongleTest,#dongleResult,#parts,#climate,#devices,#summary,#stats,#ages,#editor,#info,#logArea'))continue
   if(nlKeys.has(v)||aliases[v]||v.includes(' · ')||v.startsWith('BMS /')||v==='Filter')nodes.push([node,v])
  }
  function update(){

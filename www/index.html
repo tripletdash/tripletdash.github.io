@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TripletDash</title>
+  <script src="boot.js"></script>
   <style>
     :root {
       --bg:#070b12; --panel:#0e1522; --panel2:#131d2f; --line:#23324b;
@@ -145,7 +146,7 @@ button{min-height:36px}
 <p id="connectHint"></p>
 <select id="devices"></select> <button class="primary" onclick="startRadio()">Verbind</button> <button id="dongleTest" data-x="dongleTest"></button>
 <div id="dongleResult" role="status" hidden></div>
-<p id="info"></p>
+<p id="info"></p><p id="classicHelp" data-x="classicHelp" hidden></p>
 
 
 
@@ -155,6 +156,7 @@ button{min-height:36px}
 <div class="card" id="support"><strong data-s="title"></strong><p data-s="info"></p>
 <input id="supportNote" maxlength="300"><button class="primary" id="shareLog" data-s="share"></button> <button id="mailLog" data-x="mail" hidden></button><p id="supportStatus" role="status"></p>
 </div>
+<div class="card" id="versionCard" hidden><h3 data-x="versionTitle"></h3><p data-x="versionInfo"></p><button id="versionOld"></button></div>
 <div class="card" id="about"><h3 data-x="about"></h3><p data-x="aboutInfo"></p><details id="licenses"><summary data-x="licenses"></summary><pre id="licenseText"></pre></details></div></section>
 <section class="page" id="p7"><div class="card" id="dtcSearch"><strong id="searchTitle"></strong><input type="search" id="query" maxlength="40"><div id="searchResults"></div></div></section>
 <section class="page" id="p8">

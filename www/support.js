@@ -1,6 +1,6 @@
 'use strict'
 // One log for problem reports. Nothing leaves the phone until the user shares it.
-const appVersion='1.0.0-beta.2'
+const appVersion='1.0.0-beta.3'
 // The address of the project, for the button that e-mails the log. Empty: no button.
 const mailAddress='tripletdash@proton.me'
 const supportText={

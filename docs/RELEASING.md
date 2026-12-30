@@ -16,6 +16,7 @@ Put it into the repository settings under *Secrets and variables → Actions*:
 **Every version**
 
 1. Raise the version in `package.json`, `package-lock.json`, `www/support.js` and `android/app/build.gradle` (`versionCode` too) and describe it in `CHANGELOG.md`.
+   Set `previousVersion` in `package.json` to the last published version. Its screens go into the app as a copy that people can return to. That is why the format of saved data may only grow: the previous version must still be able to read it. The Java code is not part of the copy, so new behaviour there must be asked for (such as `tidy` in `Radio.java`).
 2. Make a tag such as `v1.0.0-beta.1`. The build makes a **draft** release with the signed APK.
 3. Install that APK, try it, then press *Publish*.
 

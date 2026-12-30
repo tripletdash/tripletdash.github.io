@@ -2,3 +2,4 @@
 mountLiveDiagnosis()
 setupSupport()
 initLanguage()
+window.bootDone?.()

@@ -19,6 +19,12 @@ The app listens to the messages the car already sends. Only the fault code page 
 
 **Updating** works the same way: download the new version and install it over the old one. Trips and settings stay.
 
+### Back to the previous version {#previous}
+
+Every new version carries a copy of the one before it. If something stops working after an update, open **More → Connection → Previous version** and tap the button. You need no internet and keep your trips and settings. A button at the top of the same page takes you back to the new version.
+
+If a new version does not start at all, the app offers the previous one by itself. The Bluetooth part always belongs to the new version. After the next update the app starts with the newest version again.
+
 ### Coming from i-MiEV Connect or an older test version {#old}
 
 TripletDash has a new internal name, so Android installs it next to the old app.
@@ -54,9 +60,10 @@ The car sends hundreds of messages a second. A good adapter lets the app choose 
 
 | Adapter | Experience |
 |---|---|
-| Vgate iCar Pro | Tested, works well with BLE and Classic |
+| Vgate iCar Pro | Tested, works well with BLE. Classic works too, but not always |
+| Vgate vLinker MC+ | Works, according to an owner of an i-MiEV and a C-Zero |
+| Vgate iCar 2 | Works, according to an owner of a 2019 iOn. There are several models |
 | OBDLink LX, OBDLink MX+ | Used by many owners with other apps, not yet tested with TripletDash |
-| Vgate vLinker MC+ | Recommended on the i-MiEV forum, not yet tested with TripletDash |
 | Blue "ELM327 mini" | The one we tested does **not** work |
 | Wi-Fi adapters | Do not work: the app has no network access |
 
@@ -212,7 +219,10 @@ The file contains your home and work addresses, so do not post it in public.
 | The adapter is not in the list | Ignition on, Bluetooth on, permission given? Then pair it in Android and try Classic SPP |
 | It connects, but there are no numbers | Switch the ignition on. Close other apps that use the adapter. Run **Test adapter** |
 | It worked, and now it does not | Unplug the adapter, wait ten seconds and plug it in again |
+| Classic does not connect | Close the app on your other phone or radio: the adapter takes one connection at a time. Unplug it for ten seconds and pair it again in Android. BLE is just as good |
 | It stops after ten minutes | The car is asleep. The app disconnects on purpose to spare the 12 V battery |
+| Screens stay empty | Update **Android System WebView** in the Play Store |
+| Something broke after an update | Go [back to the previous version](#previous) and tell us |
 | Everything is slow | Often the adapter. Switch off parts of the dashboard you do not use |
 | The range is far off | Settings → Units → the car's own dash |
 | The remaining kWh are wrong | Check the capacity on the connection page |

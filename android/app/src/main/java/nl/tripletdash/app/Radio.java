@@ -1,5 +1,7 @@
 package nl.tripletdash.app;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.bluetooth.*;
 import android.bluetooth.le.*;
 import android.content.*;
@@ -25,6 +27,9 @@ public class Radio extends Plugin {
  private String state="idle", detail="";
  private int epoch;
  private boolean busy;
+ // Asked for by this version of the screens. The copy of the previous version keeps the old behaviour.
+ private boolean tidy;
+ private long bleClosed=-10000,lastPoll;
  private final Map<String,BluetoothDevice> devices=new LinkedHashMap<>();
  private String permission(){return Guard.permission(Build.VERSION.SDK_INT);}
  @PluginMethod public void search(PluginCall c){
@@ -77,7 +82,12 @@ public class Radio extends Plugin {
  private synchronized void close(){
   epoch++;stopScan();Guard.reset();
   try{if(socket!=null)socket.close();}catch(Exception ignored){}
-  try{if(gatt!=null)gatt.close();}catch(Exception ignored){}
+  // Many adapters take one connection at a time. Say goodbye first, or Classic finds it still occupied.
+  if(gatt!=null){
+   if(tidy)try{gatt.disconnect();}catch(Exception ignored){}
+   try{gatt.close();}catch(Exception ignored){}
+   bleClosed=SystemClock.elapsedRealtime();
+  }
   socket=null;gatt=null;tx=rx=null;busy=false;data.setLength(0);state="idle";detail="";
  }
  private synchronized void fail(int n,String why){if(n==epoch){close();state="error";detail=why;}}
@@ -87,28 +97,87 @@ public class Radio extends Plugin {
   data.append(new String(b,0,len,StandardCharsets.US_ASCII));
  }
  @PluginMethod public synchronized void open(PluginCall c){
-  close();int n=epoch;
+  close();int n=epoch;tidy=c.getBoolean("tidy",false);lastPoll=SystemClock.elapsedRealtime();
   try{
    BluetoothDevice d=devices.get(c.getString("id"));
    if(d==null)throw new IOException("Zoek opnieuw");
    state="connecting";
    if(c.getBoolean("ble",true))gatt=d.connectGatt(getContext(),false,new Listener(n),BluetoothDevice.TRANSPORT_LE);
    else{
-    BluetoothSocket s=d.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805f9b34fb"));
-    socket=s;
-    new Thread(()->{
-     try{
-      s.connect();InputStream in=s.getInputStream();
-      synchronized(this){if(epoch!=n)return;state="ready";detail="RFCOMM SPP";}
-      byte[] b=new byte[2048];int count;
-      while((count=in.read(b))>=0)append(n,b,count);
-      fail(n,"EOF");
-     }catch(Exception e){fail(n,e.toString());}
-    }).start();
+    if(tidy)new Thread(()->classic(d,n)).start();
+    else{
+     BluetoothSocket s=d.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805f9b34fb"));
+     socket=s;
+     new Thread(()->{
+      try{
+       s.connect();InputStream in=s.getInputStream();
+       synchronized(this){if(epoch!=n)return;state="ready";detail="RFCOMM SPP";}
+       byte[] b=new byte[2048];int count;
+       while((count=in.read(b))>=0)append(n,b,count);
+       fail(n,"EOF");
+      }catch(Exception e){fail(n,e.toString());}
+     }).start();
+    }
    }
    c.resolve();
   }catch(Exception e){fail(n,e.toString());c.reject(e.toString());}
  }
+ // Classic: first the normal way, then two others that help with adapters that answer differently.
+ private BluetoothSocket socketFor(BluetoothDevice d,int way) throws Exception {
+  UUID spp=UUID.fromString("00001101-0000-1000-8000-00805f9b34fb");
+  if(way==1)return d.createRfcommSocketToServiceRecord(spp);
+  if(way==2)return d.createInsecureRfcommSocketToServiceRecord(spp);
+  return (BluetoothSocket)d.getClass().getMethod("createRfcommSocket",int.class).invoke(d,1);
+ }
+ private void classic(BluetoothDevice d,int n){
+  String first=null;
+  try{
+   long wait=bleClosed+1500-SystemClock.elapsedRealtime();
+   if(wait>0)Thread.sleep(wait);
+   // Not paired yet: Android asks for the code, and typing takes time.
+   boolean paired=d.getBondState()==BluetoothDevice.BOND_BONDED;
+   for(int way=1;way<=(paired?3:1);way++){
+    if(way>1)Thread.sleep(500);
+    BluetoothSocket s=null;boolean connected=false;
+    try{
+     synchronized(this){if(epoch!=n)return;s=socketFor(d,way);socket=s;}
+     final BluetoothSocket mine=s;
+     Runnable limit=()->{try{mine.close();}catch(Exception ignored){}};
+     timer.postDelayed(limit,paired?8000:28000);
+     try{s.connect();}finally{timer.removeCallbacks(limit);}
+     InputStream in=s.getInputStream();
+     synchronized(this){if(epoch!=n)return;connected=true;state="ready";detail=way==1?"RFCOMM SPP":"RFCOMM SPP "+way;}
+     byte[] b=new byte[2048];int count;
+     while((count=in.read(b))>=0)append(n,b,count);
+     fail(n,"EOF");return;
+    }catch(Exception e){
+     if(s!=null)try{s.close();}catch(Exception ignored){}
+     if(connected){fail(n,e.toString());return;}
+     if(first==null)first=e.toString();
+    }
+   }
+  }catch(InterruptedException e){Thread.currentThread().interrupt();}
+  fail(n,first==null?"Classic":first);
+ }
+ // Nobody read anything for a long time: Android froze the app. Do not keep the adapter occupied.
+ private static final long ASLEEP=10*60000;
+ static Radio current;
+ public void load(){current=this;}
+ private boolean slept(){return tidy&&(gatt!=null||socket!=null)&&SystemClock.elapsedRealtime()-lastPoll>=ASLEEP;}
+ /** Called by an alarm while the app is in the background. */
+ synchronized void look(){
+  if(slept())fail(epoch,"SLEPT");
+  else if(tidy&&(gatt!=null||socket!=null))alarm(true);
+ }
+ private void alarm(boolean on){
+  try{
+   Context x=getContext().getApplicationContext();AlarmManager m=x.getSystemService(AlarmManager.class);
+   PendingIntent p=PendingIntent.getBroadcast(x,1,new Intent(x,AdapterWatch.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+   if(on)m.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,SystemClock.elapsedRealtime()+ASLEEP+30000,p);else m.cancel(p);
+  }catch(Exception ignored){}
+ }
+ protected synchronized void handleOnStop(){if(tidy&&(gatt!=null||socket!=null))alarm(true);}
+ protected void handleOnStart(){alarm(false);}
  private class Listener extends BluetoothGattCallback {
   final int n;
   Listener(int n){this.n=n;}
@@ -171,6 +240,8 @@ public class Radio extends Plugin {
  }
  @PluginMethod public synchronized void poll(PluginCall c){
   JSObject o=new JSObject(),list=new JSObject();
+  if(slept())fail(epoch,"SLEPT");
+  lastPoll=SystemClock.elapsedRealtime();
   try{
    if(state.equals("scan")||state.equals("select"))for(BluetoothDevice d:devices.values())
     list.put(d.getAddress(),String.valueOf(d.getName()));
@@ -190,5 +261,5 @@ public class Radio extends Plugin {
    JSObject o=new JSObject();o.put("name",name);c.resolve(o);
   }catch(Exception e){c.reject(e.toString());}
  }
- protected void handleOnDestroy(){close();}
+ protected void handleOnDestroy(){alarm(false);if(current==this)current=null;close();}
 }
