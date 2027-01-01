@@ -111,18 +111,24 @@ function drawSpeedInfo(g){
 let released=false,autoRun=0,lastData=0
 let mine=null
 try{const x=JSON.parse(localStorage.adapter||'null');if(x&&typeof x.id==='string')mine=x}catch{}
-function rememberAdapter(){if(!target||mine?.id===target.id&&mine.ble===target.ble)return;const o=[...$('devices').options].find(x=>x.value===target.id);mine={id:target.id,ble:target.ble,name:o?.textContent||target.id};try{localStorage.adapter=JSON.stringify(mine)}catch{};translateDrive()}
+function rememberAdapter(){if(!target||mine?.id===target.id&&mine.ble===target.ble&&!mine.wifi===!wifi)return;const o=[...$('devices').options].find(x=>x.value===target.id);mine={id:target.id,ble:target.ble,wifi:!!wifi,name:o?.textContent||target.id};try{localStorage.adapter=JSON.stringify(mine)}catch{};translateDrive()}
 async function autoConnect(){
- if(!mine||!radio||target||autoRun)return
+ if(!mine||!haveRadio()||target||autoRun)return
  const n=++autoRun;released=false
  try{
+  // A remembered WiFi adapter has a fixed address; there is nothing to scan for, so connect straight to it.
+  if(mine.wifi){
+   if(!wifiRadio){if(autoRun===n)autoRun=0;return}
+   wifi=true;ble=false
+   $('devices').replaceChildren(new Option(mine.name,mine.id));$('devices').value=mine.id;startRadio();return
+  }
   for(let attempt=0;attempt<8&&!target&&!released;attempt++){
    status(xt('searchingMine'))
    try{
     await radio.search({ble:mine.ble})
     for(let i=0;i<30&&!target&&!released;i++){
      const o=await radio.poll()
-     if(o.devices[mine.id]!=null){ble=mine.ble;$('devices').replaceChildren(new Option(mine.name,mine.id));$('devices').value=mine.id;startRadio();return}
+     if(o.devices[mine.id]!=null){wifi=false;ble=mine.ble;$('devices').replaceChildren(new Option(mine.name,mine.id));$('devices').value=mine.id;startRadio();return}
      if(o.state!=='scan')break
      await delay(400)
     }
@@ -159,6 +165,8 @@ function setupDrive(){
  for(const id of ['autoOverlay'])$(id).onclick=()=>{navDevice?.barAccess().catch(()=>{})}
  for(const id of ['autoAppInfo','barAppInfo'])$(id).onclick=()=>{device?.appInfo().catch(()=>{})}
  $('releaseBtn').onclick=releaseRadio;$('mineBtn').onclick=()=>{released=false;autoConnect()}
+ // WiFi controls only appear when the WiFi transport is present; otherwise the row stays hidden.
+ if(wifiRadio){$('wifiRow').hidden=false;const last=mine?.wifi?mine.id:localStorage.wifiHost;if(last)$('wifiHost').value=last;$('wifiHost').onchange=()=>{try{localStorage.wifiHost=$('wifiHost').value.trim()}catch{}}}
  $('backupSave').onclick=async()=>{try{await shareText('TripletDash-backup',JSON.stringify({app:'tripletdash',version:1,record,home:homePrefs,places,capacity:localStorage.capacity!=null?$('capacity').value:null,cells:String(cellCount())}))}catch{$('backupStatus').textContent=st('failed')}}
  $('backupLoad').onclick=()=>$('backupFile').click()
  $('backupFile').onchange=async()=>{try{restoreBackup(JSON.parse(await $('backupFile').files[0].text()));$('backupStatus').textContent=xt('backupDone')}catch{$('backupStatus').textContent=xt('backupBad')}$('backupFile').value=''}

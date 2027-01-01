@@ -21,7 +21,7 @@ test('no secrets, tokens or upload addresses in the app',()=>{
 test('going online happens in one place only, after a button and a confirmation',()=>{
  const java=path.join(__dirname,'../android/app/src/main/java/nl/tripletdash/app'),read=f=>fs.readFileSync(f,'utf8')
  for(const f of fs.readdirSync(java)){
-  const s=read(path.join(java,f));if(f!=='Release.java')a.doesNotMatch(s,/java\.net|HttpURL|Socket\((?!\))[^)]*"|okhttp|openConnection/,f)
+  const s=read(path.join(java,f));if(!['Release.java','WifiRadio.java'].includes(f))a.doesNotMatch(s,/java\.net|HttpURL|Socket\((?!\))[^)]*"|okhttp|openConnection/,f)
   if(!['Release.java','Updates.java'].includes(f))a.doesNotMatch(s,/Release\.(text|newest)|\.fetch\(/,f)
  }
  a.match(read(path.join(java,'MainActivity.java')),/setBlockNetworkLoads\(true\)/)
