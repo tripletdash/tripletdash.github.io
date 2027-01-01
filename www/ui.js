@@ -1,6 +1,14 @@
 'use strict'
 const $=id=>document.getElementById(id),show=(id,s)=>$(id).textContent=local(s)
-const radio=window.Capacitor?.Plugins.Radio
+// Two transports with the same five methods: Bluetooth (Radio) and WiFi over TCP (WifiRadio).
+const plugins=window.Capacitor?.Plugins||{}
+const wifiRadio=plugins.WifiRadio
+// radio points at whichever transport the user chose; wifi=true means WifiRadio.
+let wifi=false
+function radioFor(){return wifi?wifiRadio:plugins.Radio}
+const haveRadio=()=>!!radioFor()
+// A missing method is a no-op, so a build without a transport fails softly instead of crashing.
+const radio=new Proxy({},{get:(_,m)=>{const t=radioFor();const fn=t?.[m];return fn?fn.bind(t):()=>{}}})
 let dongleResult=null
 let tab=0,ble=true,run=0,target=null,elm,pack,tries=0,slow=false,phase='Uit',detail='',batch=0,high=0
 let counts={},rates={},previous={},tick=0,errors=0
@@ -41,6 +49,7 @@ async function stopRadio(){
 }
 const delay=ms=>new Promise(r=>setTimeout(r,ms))
 async function search(type){
+ wifi=false
  const done=stopRadio(),n=run;ble=type;openTab(3);$('devices').length=0
  try{
   await done
@@ -56,6 +65,18 @@ async function search(type){
    await delay(400)
   }
  }catch(e){if(n===run)status(String(e))}
+}
+// WiFi: no scan. The user types host:port (default port 35000), and we connect straight to it.
+async function connectWifi(){
+ if(!wifiRadio)return status('Deze build heeft geen WiFi')
+ const raw=($('wifiHost')?.value||'').trim()
+ if(!raw)return status('Vul het adres van de adapter in, bijv. 192.168.0.10:35000')
+ const id=/:\d+$/.test(raw)?raw:raw+':35000'
+ await stopRadio()
+ wifi=true;ble=false;released=false
+ openTab(3)
+ $('devices').replaceChildren(new Option(id,id));$('devices').value=id
+ startRadio()
 }
 let lastFrame=0
 function count(id,t,raw){
@@ -77,7 +98,8 @@ function farParts(t){
  return farList
 }
 // Classic tries several ways, one after the other.
-const openLimit=()=>ble?20000:28000
+const openLimit=()=>wifi?12000:ble?20000:28000
+const transportName=()=>wifi?'WiFi':ble?'BLE':'SPP'
 async function startRadio(){
  const id=$('devices').value
  if(!id)return status('Zoek en kies eerst een adapter')
@@ -91,7 +113,7 @@ async function startRadio(){
  let began=0,quick=0,notBle=0
  while(n===run){
   try{
-   status((ble?'BLE':'SPP')+' · verbinden')
+   status(transportName()+' · verbinden')
    await radio.open({...target,tidy:true})
    let deadline=performance.now()+openLimit()
    while(n===run){
@@ -116,7 +138,7 @@ async function startRadio(){
      // Only a dongle that really delivers car data becomes “my dongle”.
      if(o.data&&elm.ready&&Object.keys(counts).length)rememberAdapter()
      if(cmd){
-      if((cmd==='STM'||cmd==='ATMA')&&!phase.includes('luisteren'))status((ble?'BLE':'SPP')+' · luisteren · '+(elm.stn?'STN':'ELM'))
+      if((cmd==='STM'||cmd==='ATMA')&&!phase.includes('luisteren'))status(transportName()+' · luisteren · '+(elm.stn?'STN':'ELM'))
       await radio.send(cmd==='14FF00'?{cmd,clear:elm.clearTarget}:{cmd})
      }
      pack.integrate(t)

@@ -141,6 +141,7 @@ button{min-height:36px}
 <div class="card">
 <div class="controls"><button class="primary" id="mineBtn" hidden></button><button id="releaseBtn" data-x="release"></button></div>
 <div class="controls"><button class="primary" onclick="search(true)">BLE</button><button onclick="search(false)">Classic SPP</button></div>
+<div class="controls" id="wifiRow" hidden><input id="wifiHost" type="text" inputmode="url" autocomplete="off" placeholder="192.168.0.10:35000" aria-label="WiFi adapter"><button onclick="connectWifi()">WiFi</button></div>
 <p><select id="lang" aria-label="Language"></select> <small id="langNote"></small></p>
 <div class="lbl">Adapter</div>
 <p id="connectHint"></p>

@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- **WiFi adapters.** A WiFi OBD adapter is a TCP socket, so the app now offers a WiFi option beside BLE and Classic. Type the adapter's `host:port` (default port 35000). The transport is picked at runtime; Elm, Pack, Guard and every screen are reused unchanged, and every command still passes Guard. Tested on an ELM327 WiFi adapter against a Citroën C-Zero.
+
 ## 1.0.0-beta.4
 
 - **Faster**: speed and power come about twice as often. The app tests every new adapter once, picks the highest reliable speed, remembers it and goes back a step by itself if problems show up later. Strong adapters get an extra step in which most messages keep coming in without a pause.
