@@ -17,7 +17,7 @@ The app listens to the messages the car already sends. Only the fault code page 
 3. Android may warn that it does not know the maker. That is normal for an app that does not come from the Play Store. You can check the file with the SHA-256 code under the download button.
 4. Open TripletDash and allow what it asks. On Android 12 and newer that is **Nearby devices**. On Android 10 and 11 it is **Location**: those versions do not allow a Bluetooth search without it. The app never reads your location.
 
-**Updating** works the same way: download the new version and install it over the old one. Trips and settings stay.
+**Updating** works from within the app: **More → Connection → Updates → Look for updates**. The app first explains what happens and only goes online when you tap **Continue**. You can also download the new version here and install it over the old one. Trips and settings stay.
 
 ### Back to the previous version {#previous}
 
@@ -51,7 +51,7 @@ From now on the app connects by itself. **Release connection** frees the adapter
 
 Below the adapter you see two values:
 
-- **Cells**: 88 for most cars. Some later cars have 80. Choose what fits yours.
+- **Cells**: 88 for most cars. Some later cars have 80. On **Automatic** the app measures it, from the battery voltage.
 - **Capacity**: filled in by itself with what the car reports. If you have a different battery and know its real size, type that in. Empty the field to go back to automatic.
 
 ## Choosing an adapter {#adapter}
@@ -60,21 +60,30 @@ The car sends hundreds of messages a second. A good adapter lets the app choose 
 
 | Adapter | Experience |
 |---|---|
-| Vgate iCar Pro | Tested, works well with BLE. Classic works too, but not always |
+| Vgate iCar Pro | Tested, works well with BLE and Classic |
+| Vgate iCar Pro BT 3.0 | Works with Classic, according to an owner |
+| Veepeak OBDCheck BLE | Works since beta.2, according to an owner |
 | Vgate vLinker MC+ | Works, according to an owner of an i-MiEV and a C-Zero |
 | Vgate iCar 2 | Works, according to an owner of a 2019 iOn. There are several models |
-| OBDLink LX, OBDLink MX+ | Used by many owners with other apps, not yet tested with TripletDash |
+| OBDLink LX | Works, according to an owner. Classic SPP only |
+| OBDLink MX+ | Not yet tested with TripletDash |
 | Blue "ELM327 mini" | The one we tested does **not** work |
-| Wi-Fi adapters | Do not work: the app has no network access |
+| Wi-Fi adapters | Do not work: the app only connects over Bluetooth |
 
 {shots adapter-bad "An adapter that cannot do it"}
 
-**Test adapter** on the connection page tells you within half a minute. Switch the ignition on first.
+**Test adapter** on the connection page tells you within half a minute. Switch the ignition on first. If the adapter is suitable, the app then looks for its best speed as well.
 
 - **Suitable**: everything works, and the app connects right away.
 - **Limited**: the text says what does and does not work.
 - **Unsuitable**: this adapter cannot read this car.
 - **The car sends nothing**: switch the ignition on and test again.
+
+### Speed of your adapter {#speed}
+
+When you connect an adapter the app does not know yet, it asks whether you want to test it. Stand still with the ignition on. In about a minute the app speeds up step by step, picks the highest speed that stays reliable and shows a short report.
+
+The app remembers this for each adapter, also after an update. BLE and Classic are tested separately, because they are not equally fast. If something goes wrong later, it goes back a step by itself. You can test again at any time with **Test adapter**.
 
 ## The dashboard {#dashboard}
 
@@ -83,15 +92,20 @@ The car sends hundreds of messages a second. A good adapter lets the app choose 
 At the top you see the gear, the connection and the voltage of the 12 V battery. Below that:
 
 - **Speed and power.** The ring fills to one side when you use power and to the other when you win it back.
-- **Will I make it?** With a route you see how much charge is left on arrival. Without one you can type a distance.
+- **Will I make it?** With a route you see how much charge is left on arrival. Without one, tap **Enter distance** while the car is in P. The app counts down while you drive. Is a route still running in OsmAnd? Tap **Stop navigation** first.
 - **Charge and range.** The large range is the car's own number. "Own usage" is calculated from your last trips.
 - **The car** with its lights, indicators, brake lights and steering.
-- **Climate, music, usage and trip.** Climate only shows; you cannot operate it from here.
+- **Climate, usage and trip.** Usage is the average over the last 5 km, including your previous trip. Climate only shows; you cannot operate it from here. Heating and air conditioning need the car in READY.
+- **Music.** Previous, pause, next, volume and mute. Under **Settings → Music** you choose which music or radio app opens. Titles from Spotify come by themselves if Spotify broadcasts them. For titles of other apps Android asks for notification access; that is off until you switch it on. If the volume buttons do nothing on your radio, switch them off.
 - **More data** opens cards with the finer details.
 
 Everything can be switched off or moved under **Settings**.
 
 ### Warnings {#warnings}
+
+From about 8 km/h the app warns you when your **seat belt** is undone, when a **door or the tailgate** is open and when the **hazard lights** are still on. Tap the warning to close it. Belt and doors come from the car's own messages and were tested on a 2011 i-MiEV. Always trust the car's own lamps.
+
+Each warning can be switched off under **Settings → Warnings and lamps**. The lamps for the wipers and the heated rear window are there as well.
 
 - **Parking brake is still on** while you drive. This one always shows.
 - **Lights are still on** after you have parked.
@@ -204,7 +218,7 @@ The **language** is on the connection page. There are 29.
 3. Under **Settings → Connecting and car radio**, switch on **Open when the car radio starts**. If the radio only sleeps, switch on **Also open when the screen turns on** too.
 4. Android asks to allow the app to come forward by itself. Does it say "denied access"? Open **App info**, tap the three dots, choose **Allow restricted settings** and try again.
 
-Some radios have their own list of apps that may start. Allow TripletDash there. If the app looks odd, update **Android System WebView** in the Play Store.
+Some radios have their own list of apps that may start. Allow TripletDash there. If the app looks odd, update [Android System WebView](https://play.google.com/store/apps/details?id=com.google.android.webview) in the Play Store. If the radio does not find the adapter with BLE, use Classic SPP.
 
 ## Backup {#backup}
 
@@ -217,13 +231,13 @@ The file contains your home and work addresses, so do not post it in public.
 | What you see | What to do |
 |---|---|
 | The adapter is not in the list | Ignition on, Bluetooth on, permission given? Then pair it in Android and try Classic SPP |
-| It connects, but there are no numbers | Switch the ignition on. Close other apps that use the adapter. Run **Test adapter** |
+| It connects, but there are no numbers | Turn the key to **ON**, not ACC. Close other apps that use the adapter. Run **Test adapter** |
 | It worked, and now it does not | Unplug the adapter, wait ten seconds and plug it in again |
 | Classic does not connect | Close the app on your other phone or radio: the adapter takes one connection at a time. Unplug it for ten seconds and pair it again in Android. BLE is just as good |
 | It stops after ten minutes | The car is asleep. The app disconnects on purpose to spare the 12 V battery |
 | Screens stay empty | Update **Android System WebView** in the Play Store |
 | Something broke after an update | Go [back to the previous version](#previous) and tell us |
-| Everything is slow | Often the adapter. Switch off parts of the dashboard you do not use |
+| Everything is slow | Run **Test adapter**, and the app picks the best speed again. Switch off parts of the dashboard you do not use |
 | The range is far off | Settings → Units → the car's own dash |
 | The remaining kWh are wrong | Check the capacity on the connection page |
 | No sound at the charging alert | The app must be open and the media volume up |
@@ -237,12 +251,16 @@ Open **More → Connection**, write what happened under **Help with problems** a
 
 The log holds technical data and sometimes the odometer reading. It has no location, contacts or addresses, and the chassis number is left out. Have a look before you post it in public.
 
+The app keeps one line a minute on your device, up to 25 hours back. **Delete trips and sessions** on the Trips page removes it as well.
+
+**Analyse** lets the app make a report of the log by itself, with a short verdict and an explanation of errors. **Open another log file** does the same with somebody else's log. Everything happens on your own device. The app only recognises known problems.
+
 ## Live data for the curious {#live}
 
-**More → Live data** shows raw signals with a graph, their source and the formula. You do not need it for daily use. What each message means is described in the [signal list]({{repo}}/blob/main/docs/SIGNALS.md).
+**More → Live data** shows raw signals with a graph and the formula. You do not need it for daily use. What each message means is described in the [signal list]({{repo}}/blob/main/docs/SIGNALS.md).
 
 ## Privacy {#privacy}
 
-The app has **no internet permission**. There is no account, no advertising and no statistics, and nothing is sent by itself. Trips, addresses and settings stay on your device until you share a file yourself.
+The app **only goes online when you look for updates** and confirm it. It then reads the list of versions from GitHub. No data about your car, trips or phone is sent; GitHub does see your internet address, as with this website. There is no account, no advertising and no statistics, and nothing is sent by itself. Trips, addresses and settings stay on your device until you share a file yourself.
 
 This website sets no cookies and loads nothing from other companies. It is hosted by GitHub, which handles your visit and download under its own privacy statement.

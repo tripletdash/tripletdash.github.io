@@ -44,3 +44,8 @@ test('units: miles only where phone and time zone agree',()=>{
 test('a code of a missing option gets a matching explanation',()=>{
  const {explainFault}=require('../www/explain');const e=explainFault(dtc.describe?dtc.describe('METER','U1116'):'Geen bericht van het sleutelloze systeem',true);a.equal(e.level,2);a.match(e.checks,/nothing to do/);a.doesNotMatch(JSON.stringify(e),/spare key/)
 })
+test('later texts: all 29 languages, same marks and names',()=>{
+ const {laterKeys,laterText}=require('../www/later-text');a.deepEqual(Object.keys(laterText).sort(),[...codes].sort())
+ for(const [l,w] of Object.entries(laterText)){a.equal(Object.values(w).filter(x=>x?.trim()).length,laterKeys.length,l)
+  for(const k of laterKeys)for(const mark of ['{n}','{m}','BLE','READY','Classic SPP','GitHub','TripletDash'])a.equal(w[k].includes(mark),laterText.en[k].includes(mark),l+' '+k+' '+mark)}
+})

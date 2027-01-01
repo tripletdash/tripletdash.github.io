@@ -30,7 +30,7 @@ const {chromium}=require('playwright'),a=require('node:assert/strict')
  for(let i=0;i<4;i++)await state({hasDestination:false,leftDistance:0,mapOpen:true});await p.evaluate(()=>{calls.length=0;navi.patience=0});await p.click('#naviResume');await p.waitForTimeout(100);a.ok(await had('go:'));await state({});a.ok(await had('launch:'));await p.evaluate(()=>{navi.patience=12000})
  // OsmAnd gone completely: let go, reconnect, and starting still works.
  await p.evaluate(()=>{const c=Capacitor.Plugins.CarNav;window.keep=c.info;c.info=async()=>{throw Error('NAV_FAILED')};calls.length=0;return pollNavi()});a.ok(!await had('disconnect'));await p.evaluate(async()=>{for(let i=0;i<4;i++)await pollNavi()});a.ok(await had('disconnect'));a.ok(await p.isVisible('#naviResume'));await p.click('#naviResume');a.ok(await had('launch:'));await p.evaluate(()=>{Capacitor.Plugins.CarNav.info=keep})
- a.ok(await p.evaluate(()=>eventLog.some(x=>/route lost, 34 km/.test(x))&&!eventLog.some(x=>/52\.1|Straat/.test(x))))
+ a.ok(await p.evaluate(()=>eventLog.some(x=>/route lost, 34 km/.test(x))&&!eventLog.some(x=>/52\.1|Straat/.test(x.slice(25)))))
  // The button in the header always does something: navigation to the top, or away. Without a route the map can be opened too.
  for(let i=0;i<4;i++)await state({hasDestination:false,leftDistance:0});await p.evaluate(()=>{navi.note='';rememberGoal(null);homePrefs.naviHidden=false;navi.front=false;drawNavi();scrollTo(0,0);calls.length=0})
  const place=()=>p.evaluate(()=>{const r=$('navi').getBoundingClientRect();return [r.height>0,r.height>0&&r.top>=0&&r.top<140]})

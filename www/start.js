@@ -1,5 +1,6 @@
 'use strict'
 mountLiveDiagnosis()
-setupSupport()
+setupSupport();setupReport()
+setupUpdates()
 initLanguage()
 window.bootDone?.()

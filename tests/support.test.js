@@ -17,5 +17,18 @@ test('no secrets, tokens or upload addresses in the app',()=>{
  for(const f of fs.readdirSync(path.join(__dirname,'../www')).filter(x=>/\.(js|html)$/.test(x))){
   const s=fs.readFileSync(path.join(__dirname,'../www',f),'utf8');a.doesNotMatch(s,/ghp_|github_pat_|Authorization|XMLHttpRequest|api\.github/,f)
  }
- a.doesNotMatch(fs.readFileSync(path.join(__dirname,'../android/app/src/main/AndroidManifest.xml'),'utf8'),/permission\.INTERNET/)
+})
+test('going online happens in one place only, after a button and a confirmation',()=>{
+ const java=path.join(__dirname,'../android/app/src/main/java/nl/tripletdash/app'),read=f=>fs.readFileSync(f,'utf8')
+ for(const f of fs.readdirSync(java)){
+  const s=read(path.join(java,f));if(f!=='Release.java')a.doesNotMatch(s,/java\.net|HttpURL|Socket\((?!\))[^)]*"|okhttp|openConnection/,f)
+  if(!['Release.java','Updates.java'].includes(f))a.doesNotMatch(s,/Release\.(text|newest)|\.fetch\(/,f)
+ }
+ a.match(read(path.join(java,'MainActivity.java')),/setBlockNetworkLoads\(true\)/)
+ // Screens: only the licence text inside the app is fetched, and only updates.js knows the update plugin.
+ for(const f of fs.readdirSync(path.join(__dirname,'../www')).filter(x=>x.endsWith('.js'))){
+  const s=read(path.join(__dirname,'../www',f));for(const m of s.match(/fetch\([^)]*\)/g)||[])a.equal(m,"fetch('licenses.txt')",f)
+  a.doesNotMatch(s,/WebSocket|sendBeacon|EventSource|new Image\(/,f);if(f!=='updates.js')a.doesNotMatch(s,/Plugins\.Updates/,f)
+ }
+ const u=read(path.join(__dirname,'../www/updates.js'));a.equal((u.match(/updater\.check\(/g)||[]).length,1);a.match(u,/shown==='updAsk'\?work\(async\(\)=>\{[\s\S]*updater\.check\(/);a.match(u,/find\.onclick=\(\)=>say\('updAsk'\)/)
 })

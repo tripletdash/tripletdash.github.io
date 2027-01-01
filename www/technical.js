@@ -96,8 +96,7 @@ function renderTech(force=false){
   const panel=$('techInfo');panel.replaceChildren()
   const line=(k,v)=>{const div=techNode(panel,'div');techNode(div,'b',w(k)+' · ');techNode(div,'span',v)}
   line('status',labelOf(d)+' · '+w(state==='unsupported'?'unknown':d.kind))
-  line('source',d.source+' / '+d.id+' · '+words(d.system))
-  line('location',w('unknown')+' · '+w('quality')+' '+w(state))
+  if(d.system!=='unknown')line('location',words(d.system))
   if(d.key==='gear')line('gear','P / R / N / D / B / C')
   if(d.key==='kW'&&state==='now')line('flow',c.x>0?'HV → '+w('car'):c.x<0?w('car')+' → HV':'—')
   if(d.key==='apparent')line('power','W = VA × PF · PF '+w('unknown'))
@@ -106,7 +105,7 @@ function renderTech(force=false){
   if(d.key==='rpm')line('motor','P (kW) = Nm × rpm / 9549.3 · Nm '+w('unknown'))
   if(d.kind==='derived'&&['cool','heat'].includes(d.key))line('source','373 + 384 · Δt ≤ 1 s')
   if(d.step)line('step',(d.key==='speed'?'1/128':techNumber(d.step))+' '+d.unit)
-  line('formula',d.formula+' '+d.unit)
+  line('formula',(d.key==='range'?'B7'+(Pack.milesDash?' × 1.609344':''):d.formula)+' '+d.unit)
   line('time',c?new Date(c.t).toLocaleString(locale)+' · '+w('elapsed')+' '+techNumber(Math.max(0,t-c.t)/1000)+' s':'—')
   if(c)line('CAN',c.raw.slice(0,3)+' · '+c.raw.slice(3).match(/../g).join(' '))
   techNode(panel,'div',w('g'+d.group)+' '+(d.read?w('encoding'):w('unsupported')))

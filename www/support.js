@@ -1,6 +1,6 @@
 'use strict'
 // One log for problem reports. Nothing leaves the phone until the user shares it.
-const appVersion='1.0.0-beta.3'
+const appVersion='1.0.0-beta.4'
 // The address of the project, for the button that e-mails the log. Empty: no button.
 const mailAddress='tripletdash@proton.me'
 const supportText={
@@ -20,7 +20,9 @@ function redact(text){
   .replace(/\b6FA(?:[0-9A-F]{2}){1,8}\b/g,'6FA[VIN]')
 }
 // Connection changes and errors survive longer than the fast traffic log.
-const eventLog=[]
+// They are kept when the app closes, so a log tells about the whole day.
+const eventLog=(()=>{try{const x=JSON.parse(localStorage.events||'[]');return Array.isArray(x)?x.filter(s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT/.test(s)).slice(-300):[]}catch{return []}})()
+function saveEvents(){try{localStorage.events=JSON.stringify(eventLog.slice(-300))}catch{}}
 function noteEvent(line){eventLog.push(line);if(eventLog.length>400)eventLog.splice(0,100)}
 // Average difference between dash signal and wheels, per speed range. Helps to match other cars.
 const speedSum={}
@@ -34,8 +36,8 @@ function supportLog(note=''){
   'PHONE '+navigator.userAgent,
   'SCREEN '+innerWidth+'x'+innerHeight+' · '+locale,
   'ADAPTER '+(elm?.adapter||'—')+' · '+(ble?'BLE':'SPP')+' · '+(elm?.stn?'STN':elm?.grouped?'groups':'single')+' · '+detail,
-  'STATE '+phase+' · errors '+errors+' · retries '+tries+' · buffer '+high,
-  'SETTINGS cells '+$('cells').value+' · capacity '+$('capacity').value+' · '+JSON.stringify(homePrefs),
+  'STATE '+phase+' · errors '+errors+' · retries '+tries+' · buffer '+high+' · bus errors '+(elm?.canErrors||0)+' · order '+(elm?.stn?'all':elm?.quick?'quick':'calm')+' · step '+Elm.level+' · '+paceNote(),
+  'SETTINGS cells '+$('cells').value+'/'+pack.count+(pack.counted?' (measured '+pack.counted+')':'')+' · capacity '+$('capacity').value+' · '+JSON.stringify({...homePrefs,musicApp:undefined,musicName:undefined}),
   'SPEED dash '+(pack.get('cluster',t)??'—')+' · wheel '+(pack.get('speed',t)?.toFixed(1)??'—')+' · '+speedPairs(),
   '','== FRAMES ==',...Object.keys(counts).sort().map(k=>k+' '+counts[k]+' · '+(rates[k]||0).toFixed(1)+' Hz'),
   '','== VALUES (age s) ==',data.map(([k,v])=>k+'='+(typeof v.x==='number'?+v.x.toFixed(3):v.x)+' ('+((t-v.t)/1000).toFixed(1)+')').join(' · '),
@@ -43,6 +45,7 @@ function supportLog(note=''){
   '','== LAST FRAMES ==',Object.entries(liveTech.last).map(([,v])=>v.raw).join(' · ')||'—',
   '','== LAST FAULT CODE SCAN ==',window.liveReport?JSON.stringify(window.liveReport):'—',
   '','== EVENTS ==',...eventLog,
+  '','== MINUTES ==',...minuteText(t),
   '','== TRAFFIC ==',lines(logs.length)
  ].join('\n'))
 }

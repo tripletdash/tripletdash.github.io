@@ -105,6 +105,7 @@ function liveReportText(report,clears){
   out.push(m.name+' '+m.tx+'/'+m.rx+' · '+(m.state==='ok'?(m.codes.length?m.codes.length+' '+lw('found'):lw('none')):lw(m.state)+(m.detail?' ('+m.detail+')':'')))
   for(const c of m.codes||[])out.push('  '+c.code+' · '+describeLive(m.name,c.code)+' · '+lw(c.storage==='none'?'unclear':c.storage)+(c.lamp?' · '+lw('lamp'):'')+(dtcNl.optional(m.name,c.code)?' · '+lw('optional'):'')+' · 0x'+c.raw.toString(16).padStart(2,'0'))
   if(m.identity)out.push('  1A87 '+m.identity)
+  if(m.battery)out.push('  2101 '+m.battery)
  }
  out.push('',lw('kline'))
  for(const c of clears)out.push('',lw('clear')+' · '+c.name+' · '+new Date(c.started).toLocaleString(locale)+' · '+c.state+(c.detail?' ('+c.detail+')':''),'  < '+c.before.map(x=>x.code).join(' '),'  > '+(c.after?c.after.map(x=>x.code).join(' ')||'—':'?'))
@@ -126,7 +127,7 @@ function mountLiveDiagnosis(){
  const list=element(root,'div');list.id='liveModules'
  const note=element(root,'small','')
  let report=null,clears=[],job=null,mode='',message=null,plan=null,seen=new Set()
- const online=()=>!!elm&&!!elm.ready
+ const online=()=>!!elm&&!!elm.ready&&!paceTest.busy
  const say=(key,extra='')=>{message={key,extra}}
  const reasons=r=>r.map(lw).join(', ')
  async function store(){
@@ -144,6 +145,8 @@ function mountLiveDiagnosis(){
   job=newJob(r=>{report=r;r.adapter=adapter;draw()});draw()
   try{
    report=Object.assign(await job.scan(chosen),{adapter})
+   const b=report.modules.find(m=>m.battery),Ah=b&&liveDtc.batteryAh(b.battery,pack.v.soc?.x,liveTech.channels.Ah?.x)
+   if(Ah)try{localStorage.bmuAh=JSON.stringify({Ah,at:Date.now()})}catch{}
    if(report.stopped)say('stopped',reasons(report.stopped))
    else say(job.cancelled?'stopped':'done')
   }catch(e){say('failed',String(e.message||e))}

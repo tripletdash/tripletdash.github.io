@@ -17,7 +17,7 @@ De app luistert mee met berichten die de auto toch al verstuurt. Alleen de pagin
 3. Android kan waarschuwen dat de maker onbekend is. Dat is normaal bij een app die niet uit de Play Store komt. Met de SHA-256-code onder de downloadknop kun je het bestand controleren.
 4. Open TripletDash en sta toe wat hij vraagt. Op Android 12 en nieuwer is dat **Apparaten in de buurt**. Op Android 10 en 11 is het **Locatie**: die versies staan zonder die toestemming geen Bluetooth-zoekactie toe. De app leest je locatie nooit uit.
 
-**Bijwerken** gaat net zo: download de nieuwe versie en installeer hem over de oude heen. Je ritten en instellingen blijven bewaard.
+**Bijwerken** kan vanuit de app: **Meer → Verbinding → Updates → Zoek naar updates**. De app legt eerst uit wat er gebeurt en gaat pas online als jij op **Doorgaan** tikt. Je kunt de nieuwe versie ook hier downloaden en over de oude heen installeren. Je ritten en instellingen blijven bewaard.
 
 ### Terug naar de vorige versie {#previous}
 
@@ -51,7 +51,7 @@ Voortaan verbindt de app vanzelf. Met **Verbinding vrijgeven** maak je de dongle
 
 Onder de dongle zie je twee waarden:
 
-- **Cellen**: 88 bij de meeste auto's. Sommige latere auto's hebben er 80. Kies wat bij jouw auto past.
+- **Cellen**: 88 bij de meeste auto's. Sommige latere auto's hebben er 80. Op **Automatisch** meet de app het zelf, uit de accuspanning.
 - **Capaciteit**: wordt vanzelf ingevuld met wat de auto doorgeeft. Heb je een andere accu en weet je hoe groot die echt is, vul dat dan in. Maak het vak leeg om terug te gaan naar automatisch.
 
 ## Een dongle kiezen {#adapter}
@@ -60,21 +60,30 @@ De auto verstuurt honderden berichten per seconde. Bij een goede dongle kan de a
 
 | Dongle | Ervaring |
 |---|---|
-| Vgate iCar Pro | Getest, werkt goed via BLE. Classic werkt ook, maar niet altijd |
+| Vgate iCar Pro | Getest, werkt goed via BLE en Classic |
+| Vgate iCar Pro BT 3.0 | Werkt via Classic, volgens een eigenaar |
+| Veepeak OBDCheck BLE | Werkt sinds beta.2, volgens een eigenaar |
 | Vgate vLinker MC+ | Werkt, volgens een eigenaar van een i-MiEV en een C-Zero |
 | Vgate iCar 2 | Werkt, volgens een eigenaar van een iOn uit 2019. Er zijn verschillende uitvoeringen |
-| OBDLink LX, OBDLink MX+ | Veel eigenaren gebruiken hem met andere apps, nog niet getest met TripletDash |
+| OBDLink LX | Werkt, volgens een eigenaar. Alleen via Classic SPP |
+| OBDLink MX+ | Nog niet getest met TripletDash |
 | Blauwe "ELM327 mini" | Het exemplaar dat wij testten werkt **niet** |
-| Wifi-dongles | Werken niet: de app heeft geen netwerktoegang |
+| Wifi-dongles | Werken niet: de app verbindt alleen via Bluetooth |
 
 {shots adapter-bad "Een dongle die het niet kan"}
 
-Met **Dongle testen** op de verbindingspagina weet je het binnen een halve minuut. Zet eerst het contact aan.
+Met **Dongle testen** op de verbindingspagina weet je het binnen een halve minuut. Zet eerst het contact aan. Is de dongle geschikt, dan zoekt de app daarna ook de beste snelheid.
 
 - **Geschikt**: alles werkt en de app verbindt meteen.
 - **Beperkt**: de tekst vertelt wat wel en niet werkt.
 - **Ongeschikt**: deze dongle kan deze auto niet uitlezen.
 - **De auto stuurt niets**: zet het contact aan en test opnieuw.
+
+### Snelheid van je dongle {#speed}
+
+Verbind je een dongle die de app nog niet kent, dan vraagt hij of je hem wilt testen. Blijf stilstaan met het contact aan. De app gaat in ongeveer een minuut stap voor stap sneller, kiest de hoogste snelheid die betrouwbaar blijft en laat een kort rapport zien.
+
+De app onthoudt dit per dongle, ook na een update. BLE en Classic worden apart getest, omdat ze niet even snel zijn. Gaat het later toch eens mis, dan gaat hij vanzelf een stapje terug. Opnieuw testen kan altijd met **Dongle testen**.
 
 ## Het dashboard {#dashboard}
 
@@ -83,15 +92,20 @@ Met **Dongle testen** op de verbindingspagina weet je het binnen een halve minuu
 Bovenaan zie je de stand van de keuzehendel, de verbinding en de spanning van de 12V-accu. Daaronder:
 
 - **Snelheid en vermogen.** De ring vult zich naar de ene kant als je vermogen gebruikt en naar de andere als je energie terugwint.
-- **Haal ik het?** Met een route zie je hoeveel lading er bij aankomst over is. Zonder route kun je zelf een afstand invullen.
+- **Haal ik het?** Met een route zie je hoeveel lading er bij aankomst over is. Zonder route tik je, als de auto in P staat, op **Afstand invullen**. Tijdens het rijden telt de app zelf af. Loopt er nog een route in OsmAnd, tik dan eerst op **Navigatie stoppen**.
 - **Lading en bereik.** Het grote getal is het bereik van de auto zelf. "Eigen verbruik" is berekend uit je laatste ritten.
 - **De auto** met verlichting, richtingaanwijzers, remlichten en stuurstand.
-- **Klimaat, muziek, verbruik en rit.** Klimaat kun je alleen bekijken, niet bedienen.
+- **Klimaat, verbruik en rit.** Het verbruik is het gemiddelde over de laatste 5 km, ook van je vorige rit. Klimaat kun je alleen bekijken, niet bedienen. Verwarming en airco werken pas als de auto op READY staat.
+- **Muziek.** Vorige, pauze, volgende, volume en dempen. Bij **Instellingen → Muziek** kies je zelf welke muziek- of radio-app opent. Titels van Spotify komen vanzelf als Spotify dat uitzendt. Voor titels van andere apps vraagt Android toegang tot meldingen; dat staat uit tot jij het aanzet. Doen de volumeknoppen niets op jouw radio, zet ze dan uit.
 - **Meer gegevens** opent kaarten met de fijnere details.
 
 Bij **Instellingen** kun je alles uitzetten of verplaatsen.
 
 ### Waarschuwingen {#warnings}
+
+Vanaf ongeveer 8 km/u waarschuwt de app als je **gordel** los is, als er een **deur of de achterklep** open staat en als de **gevarenlichten** nog aan staan. Tik op de melding om hem te sluiten. De gordel en de deur komen uit de berichten van de auto en zijn getest op een i-MiEV uit 2011. Vertrouw altijd op de lampjes van de auto zelf.
+
+Elke melding kun je apart uitzetten bij **Instellingen → Meldingen en lampjes**. Daar staan ook de lampjes voor de ruitenwissers en de achterruitverwarming.
 
 - **Handrem staat nog aan** terwijl je rijdt. Deze blijft altijd aan.
 - **Verlichting staat nog aan** nadat je hebt geparkeerd.
@@ -204,7 +218,7 @@ De **taal** staat op de verbindingspagina. Je kunt kiezen uit 29 talen.
 3. Zet bij **Instellingen → Verbinden en autoradio** aan: **Openen als de autoradio start**. Gaat de radio alleen in slaapstand, zet dan ook **Openen als het scherm aangaat** aan.
 4. Android vraagt of de app zelf naar voren mag komen. Staat er "toegang geweigerd"? Open **App-info**, tik op de drie puntjes, kies **Beperkte instellingen toestaan** en probeer het opnieuw.
 
-Sommige radio's hebben zelf een lijst met apps die mogen starten. Zet TripletDash daar aan. Ziet de app er vreemd uit, werk dan **Android System WebView** bij via de Play Store.
+Sommige radio's hebben zelf een lijst met apps die mogen starten. Zet TripletDash daar aan. Ziet de app er vreemd uit, werk dan [Android System WebView](https://play.google.com/store/apps/details?id=com.google.android.webview) bij via de Play Store. Vindt de radio de dongle niet via BLE, gebruik dan Classic SPP.
 
 ## Reservekopie {#backup}
 
@@ -217,13 +231,13 @@ In het bestand staan je thuis- en werkadres. Zet het dus niet openbaar online.
 | Wat je ziet | Wat je kunt doen |
 |---|---|
 | De dongle staat niet in de lijst | Staan contact en Bluetooth aan en is er toestemming? Koppel hem dan in Android en probeer Classic SPP |
-| Hij verbindt, maar er komen geen getallen | Zet het contact aan. Sluit andere apps die de dongle gebruiken. Doe **Dongle testen** |
+| Hij verbindt, maar er komen geen getallen | Draai de sleutel naar **ON**, niet naar ACC. Sluit andere apps die de dongle gebruiken. Doe **Dongle testen** |
 | Het werkte en nu niet meer | Haal de dongle eruit, wacht tien seconden en steek hem er weer in |
 | Classic verbindt niet | Sluit de app op je andere telefoon of radio: de dongle kan maar één verbinding tegelijk aan. Haal hem tien seconden uit de auto en koppel hem opnieuw in Android. BLE is net zo goed |
 | Hij stopt na tien minuten | De auto slaapt. De app verbreekt dan expres de verbinding om de 12V-accu te sparen |
 | De schermen blijven leeg | Werk **Android System WebView** bij in de Play Store |
 | Na een update werkt er iets niet meer | Ga [terug naar de vorige versie](#previous) en meld het ons |
-| Alles gaat traag | Dat ligt vaak aan de dongle. Zet onderdelen uit die je niet gebruikt |
+| Alles gaat traag | Doe **Dongle testen**, dan kiest de app opnieuw de beste snelheid. Zet onderdelen uit die je niet gebruikt |
 | Het bereik klopt helemaal niet | Instellingen → Eenheden → het dashboard van de auto |
 | De resterende kWh klopt niet | Controleer de capaciteit op de verbindingspagina |
 | Geen geluid bij het laadseintje | De app moet open zijn en het mediavolume aan |
@@ -235,14 +249,16 @@ Staat de auto lang stil? Haal de dongle er dan uit. Hij verbruikt altijd een bee
 
 Open **Meer → Verbinding**, schrijf bij **Hulp bij problemen** wat er gebeurde en tik op **Logbestand delen**. Doe dit **terwijl het misgaat** of vlak daarna. Stuur het naar [tripletdash@proton.me](mailto:tripletdash@proton.me). Zonder log kan het via de pagina [Probleem melden]({{report}}). Vermeld graag je auto, het bouwjaar, de dongle en je toestel.
 
-In het log staan technische gegevens en soms de kilometerstand. Er staan geen locatie, contacten of adressen in en het chassisnummer wordt weggelaten. Kijk het even door voordat je het openbaar plaatst.
+In het log staan technische gegevens en soms de kilometerstand. Er staan geen locatie, contacten of adressen in en het chassisnummer wordt weggelaten. Kijk het even door voordat je het openbaar plaatst. De app bewaart op je toestel één regel per minuut, tot 25 uur terug. **Wis ritten en laadbeurten** op de pagina Ritten wist die ook.
+
+Met **Analyseren** maakt de app zelf een rapport van het log, met een kort oordeel en uitleg bij fouten. Met **Ander logbestand openen** kan dat ook met het log van iemand anders. Alles gebeurt op je eigen toestel. De app herkent alleen bekende problemen.
 
 ## Techniek voor liefhebbers {#live}
 
-**Meer → Techniek** toont ruwe signalen met een grafiek, de bron en de formule. Voor dagelijks gebruik heb je dit niet nodig. Wat elk bericht betekent, staat in de Engelstalige [signalenlijst]({{repo}}/blob/main/docs/SIGNALS.md).
+**Meer → Techniek** toont ruwe signalen met een grafiek en de formule. Voor dagelijks gebruik heb je dit niet nodig. Wat elk bericht betekent, staat in de Engelstalige [signalenlijst]({{repo}}/blob/main/docs/SIGNALS.md).
 
 ## Privacy {#privacy}
 
-De app heeft **geen internettoestemming**. Er is geen account, geen reclame en geen statistiek, en er wordt niets vanzelf verstuurd. Ritten, adressen en instellingen blijven op je toestel totdat je zelf een bestand deelt.
+De app gaat **alleen online als jij naar updates zoekt** en dat bevestigt. Hij haalt dan de lijst met versies op bij GitHub. Er gaan geen gegevens van je auto, ritten of telefoon mee; GitHub ziet wel je internetadres, net als bij deze website. Er is geen account, geen reclame en geen statistiek, en er wordt niets vanzelf verstuurd. Ritten, adressen en instellingen blijven op je toestel totdat je zelf een bestand deelt.
 
 Deze website plaatst geen cookies en laadt niets van andere bedrijven. Hij staat bij GitHub. Voor je bezoek en je download geldt daar de privacyverklaring van GitHub.

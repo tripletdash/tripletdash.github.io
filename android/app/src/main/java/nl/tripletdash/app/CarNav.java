@@ -382,6 +382,52 @@ public class CarNav extends Plugin {
         });
     }
 
+    /**
+     * The same stop through OsmAnd's own screen, for when its map is closed: without a map it does not listen to the quiet one.
+     * OsmAnd stays in front afterwards, so we come back by ourselves as soon as the route is gone.
+     */
+    @PluginMethod
+    public void halt(PluginCall call) {
+        String app = installed();
+        if (app == null) {
+            call.reject("NOT_INSTALLED");
+            return;
+        }
+        Uri stop = new Uri.Builder().scheme("osmand.api").authority("stop_navigation").build();
+        if (!open(call, new Intent(Intent.ACTION_VIEW, stop).setPackage(app))) return;
+        showBar(call);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(1500);
+                    for (int i = 0; i < 12; i++) {
+                        Bundle data = service == null ? null : readInfo();
+                        if (data != null) {
+                            data.setClassLoader(ALatLon.class.getClassLoader());
+                            if (data.getParcelable("destinationLocation") == null || data.getInt("leftDistance") <= 0) break;
+                        }
+                        Thread.sleep(500);
+                    }
+                } catch (Exception ignored) {
+                    // Coming back matters more than knowing why.
+                }
+                try {
+                    comeBack();
+                } catch (RuntimeException ignored) {
+                    // Android may not allow it; the bar and the back button still work.
+                }
+            }
+        }, "tripletdash-halt").start();
+    }
+
+    private void comeBack() {
+        if (getActivity() == null) return;
+        Intent back = new Intent(getContext(), getActivity().getClass());
+        back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        getContext().startActivity(back);
+    }
+
     @PluginMethod
     public void openMap(PluginCall call) {
         String app = installed();
@@ -434,9 +480,7 @@ public class CarNav extends Plugin {
                 }
                 page = chosen;
                 // The bar goes once our own screen is back.
-                Intent back = new Intent(getContext(), getActivity().getClass());
-                back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-                getContext().startActivity(back);
+                comeBack();
             }
         });
         bar.show(labels.split("\\|"), call.getString("look", ""));

@@ -84,6 +84,17 @@
   }
   return codes
  }
+ // Full and present capacity in tenths of an Ah, next to each other. Only used when it agrees with what the car
+ // reports all the time: the level, or the capacity in whole Ah. Otherwise it stays raw in the report.
+ function batteryAh(text,soc,whole){
+  const b=String(text).split(' ').map(x=>parseInt(x,16))
+  if(b[0]!==0x61||b[1]!==1)return null
+  for(const i of [29,27]){
+   const full=(b[i]*256+b[i+1])/10,now=(b[i+2]*256+b[i+3])/10
+   if(full>=10&&full<=250&&now>0&&now<=full*1.05&&(Math.abs(100*now/full-soc)<=6||Math.abs(full-whole)<=1))return full
+  }
+  return null
+ }
  // Everything must be known and seen in the current check. Unknown blocks.
  function safety(v){
   const reasons=[]
@@ -166,6 +177,11 @@
    await this.elm.acquire()
    let restored=false
    try{
+    // These adapters keep a list of what to let through, and that list also stops the answers. Start clean, as a plain ELM327.
+    if(this.elm.stn){
+     for(let i=0;i<3;i++)if(!/STOPPED/.test((await this.elm.request('ATZ')).join(' ')))break
+     for(const c of ['ATE0','ATL0','ATS0','ATH1','ATSP6','ATCSM1'])if(c!=='ATCSM1'||!this.elm.loud)await this.command(c)
+    }
     for(const c of ['ATCAF1','ATAT0','ATSTFF'])await this.command(c)
     return await work()
    }finally{
@@ -192,6 +208,8 @@
      if(['ok','negative'].includes(row.state)&&!this.cancelled){
       const id=await this.ask(ecu,'1A87')
       if(id.state==='positive')row.identity=hex(id.payload)
+      // The battery computer also knows its own measured capacity, in tenths.
+      if(ecu.tx==='761'){const x=await this.ask(ecu,'2101');if(x.state==='positive')row.battery=hex(x.payload)}
      }
      await this.closeSession(ecu)
      this.progress(report)
@@ -229,5 +247,5 @@
    }).then(r=>Object.assign(r,{ended:this.wall(),traffic:this.log}))
   }
  }
- return {ecus,kline,messages,interpret,decodeDtcs,decodeStatus,safety,Job}
+ return {ecus,kline,messages,interpret,decodeDtcs,decodeStatus,safety,batteryAh,Job}
 })

@@ -6,7 +6,7 @@ let tab=0,ble=true,run=0,target=null,elm,pack,tries=0,slow=false,phase='Uit',det
 let counts={},rates={},previous={},tick=0,errors=0
 const logs=new Array(12000)
 let seq=0
-function log(s){logs[seq++%logs.length]=new Date().toISOString()+' '+s;if(!/^(TX|RX) /.test(s))noteEvent(logs[(seq-1)%logs.length])}
+function log(s){minuteNote(minute,s);logs[seq++%logs.length]=new Date().toISOString()+' '+s;if(!/^(TX|RX) /.test(s))noteEvent(logs[(seq-1)%logs.length])}
 function lines(n){return Array.from({length:Math.min(seq,n)},(_,i)=>logs[(Math.max(0,seq-n)+i)%logs.length]).join('\n')}
 function openTab(i){
  if(!$('p'+i))return
@@ -17,22 +17,26 @@ function openTab(i){
 }
 // Empty means: take it from the car.
 const ownCapacity=()=>localStorage.capacity!=null
+// 88 or 80. “Automatic” is the absence of a choice, so the previous version still understands the settings.
+const cellCount=()=>$('cells').value==='auto'?+localStorage.cellsAuto===80?80:88:+$('cells').value
 for(const id of ['cells','capacity']){
  const e=$(id),key='value'
  if(localStorage[id])e[key]=JSON.parse(localStorage[id])
+ if(id==='cells'&&!['80','88'].includes(e.value))e.value='auto'
  e.onchange=()=>{
   if(id==='capacity'&&(!e.value||!e.checkValidity())){delete localStorage.capacity;e.value=localStorage.capacityAuto||16;return}
+  if(id==='cells'){if(e.value==='auto')delete localStorage.cells;else localStorage.cells=JSON.stringify(e.value);pack.resize(cellCount());drawBattery(true);return}
   localStorage[id]=JSON.stringify(e[key])
-  if(id==='cells'&&!target)pack=new Pack(+e.value)
  }
 }
 if(!ownCapacity()&&localStorage.capacityAuto)$('capacity').value=localStorage.capacityAuto
-pack=new Pack(+$('cells').value)
-function status(s){phase=s;log(s);show('statusTxt',s);show('info',s)}
+pack=new Pack(cellCount())
+// raw: what goes into the log when the screen shows something friendlier.
+function status(s,raw=s){phase=s;log(raw);show('statusTxt',s);show('info',s)}
 async function stopRadio(){
  $('classicHelp').hidden=true
  if(dongleResult?.verdict==='Busy'){dongleResult=null;drawDongle()}
- ++run;target=null;elm?.abort(Error('DISCONNECTED'));elm=null;pack=new Pack(+$('cells').value);status('Uit')
+ ++run;target=null;elm?.abort(Error('DISCONNECTED'));elm=null;pack=new Pack(cellCount());status('Uit')
  await radio?.stop()
 }
 const delay=ms=>new Promise(r=>setTimeout(r,ms))
@@ -60,21 +64,31 @@ function count(id,t,raw){
  const timestamp=Math.round(Date.now()-(performance.now()-t))
  const decoded=liveTech.ingest(raw,timestamp)
  counts[id]=(counts[id]||0)+1
+ minuteFrame(minute,id,lastFrame,pack.v)
+}
+let lastTurn=0,heldUp=-1e9
+Elm.trusted=()=>!document.hidden&&performance.now()-heldUp>5000
+document.addEventListener('visibilitychange',()=>{heldUp=performance.now()})
+// Parts of the main screen that are scrolled out of sight. Looked up once a second.
+let farAt=-1e9,farList=[]
+function farParts(t){
+ if(tab!==0)return []
+ if(t-farAt>1000){farAt=t;farList=['car','charge','climate','minis','details'].filter(k=>{const e=$(k==='details'?'cards':k);if(!e||e.hidden)return false;const r=e.getBoundingClientRect();return r.bottom<40||r.top>innerHeight-50})}
+ return farList
 }
 // Classic tries several ways, one after the other.
-const openLimit=()=>ble?20000:32000
+const openLimit=()=>ble?20000:28000
 async function startRadio(){
  const id=$('devices').value
  if(!id)return status('Zoek en kies eerst een adapter')
  // A test that was still running stops here.
  if(dongleResult?.verdict==='Busy'){dongleResult=null;drawDongle()}
  const n=++run
- elm?.abort(Error('DISCONNECTED'));elm=null;pack=new Pack(+$("cells").value);target={id,ble};tries=errors=high=0;counts={};rates={};previous={};tick=performance.now()
+ elm?.abort(Error('DISCONNECTED'));elm=null;pack=new Pack(cellCount());target={id,ble};tries=errors=high=0;counts={};rates={};previous={};tick=performance.now()
  // What one dongle cannot do says nothing about the next one.
- if(Elm.adapterId!==id){Elm.adapterId=id;Elm.noGroups=false}
- slow=false;released=false;lastData=0;$('badAdapter').hidden=$('classicHelp').hidden=true
- const cells=+$('cells').value
- let began=0,quick=0
+ if(Elm.adapterId!==id){Elm.adapterId=id;Elm.noGroups=false;Elm.brokeAt=-1e9}
+ slow=false;loadPace();released=false;lastData=0;$('badAdapter').hidden=$('classicHelp').hidden=$('tryClassic').hidden=$('loudNote').hidden=true
+ let began=0,quick=0,notBle=0
  while(n===run){
   try{
    status((ble?'BLE':'SPP')+' · verbinden')
@@ -82,6 +96,9 @@ async function startRadio(){
    let deadline=performance.now()+openLimit()
    while(n===run){
     const o=await radio.poll(),t=performance.now()
+    // Android held us up: what was missed meanwhile says nothing about the adapter.
+    if(t-lastTurn>700)heldUp=t
+    lastTurn=t
     if(n!==run)return
     detail=o.detail
     if(detail==='SLEPT')return wokeUp()
@@ -89,11 +106,11 @@ async function startRadio(){
     if(o.state==='ready'){
      if(!elm){
       $('classicHelp').hidden=true
-      pack=new Pack(cells);liveTech=new Telemetry('live');elm=new Elm(log,count,pack,slow);began=t
+      pack=new Pack(cellCount());liveTech=new Telemetry('live');elm=new Elm(log,count,pack,slow);began=t
       lastFrame=t;log(detail);status('Initialisatie')
      }
      batch=o.data.length;high=Math.max(high,batch)
-     elm.extra=techFilters()
+     elm.extra=paceTest.busy?null:techFilters()
      elm.feed(o.data,t)
      const cmd=elm.next(t,o.busy)
      // Only a dongle that really delivers car data becomes “my dongle”.
@@ -104,7 +121,7 @@ async function startRadio(){
      }
      pack.integrate(t)
     }else if(t>deadline)throw Error('Bluetooth timeout')
-    await delay(20)
+    await delay(elm&&!elm.stn?elm.pace.poll:20)
    }
   }catch(e){
    if(n!==run)return
@@ -112,11 +129,14 @@ async function startRadio(){
    quick=/geweigerd|genegeerd/.test(String(e))&&performance.now()-began<8000?quick+1:0
    if(/ADAPTER_FILTER/.test(String(e))||quick>=4){log('ADAPTER '+(elm?.adapter||'?'));await stopRadio();$('badAdapter').hidden=false;openTab(3);status(xt('badAdapter'));return}
    if(!ble&&!elm)$('classicHelp').hidden=false
-   elm?.abort(e);errors++;if(elm?.stn&&/overflow|BUFFER FULL|STF|STM|Filter genegeerd|Monitor geweigerd/i.test(String(e)))slow=true
-   elm=null;pack=new Pack(cells)
-   status(String(e)+' · '+tr('retry')+' '+(++tries))
+   if(ble&&/Geen BLE UART/.test(String(e))&&++notBle>=2)$('tryClassic').hidden=false
+   elm?.broke(performance.now(),performance.now()-lastFrame<3000);elm?.abort(e);errors++;if(elm?.stn&&/overflow|BUFFER FULL|STF|STM|Filter genegeerd|Monitor geweigerd/i.test(String(e))){slow=true;streamFailed()}
+   // Not even connected: say what it usually is. The technical text stays in the log.
+   const plain=!elm&&/read failed|timeout|GATT \d|closed|connect/i.test(String(e))?xt('adapterBusy'):null
+   elm=null;pack=new Pack(cellCount());tries++
+   status(plain||String(e)+' · '+tr('retry')+' '+tries,String(e)+' · '+tr('retry')+' '+tries)
    await radio.stop()
-   await delay(Math.min(15000,1000*tries))
+   await delay(Math.min(8000,1000*tries))
   }
  }
 }
@@ -133,6 +153,24 @@ function suggestCapacity(){
  const text=tr('capacity')+' BMU '+ah+' Ah ≈ '+kWh+' kWh · '+wordFor(appText,'use')
  if(button.textContent!==text)button.textContent=text
  button.onclick=()=>{delete localStorage.capacity;field.value=kWh;render()}
+}
+// The number of cells follows from the pack voltage. A choice of the owner stays, with a hint when the car says otherwise.
+function suggestCells(){
+ const n=pack.counted,select=$('cells'),auto=select.value==='auto',button=$('cellsHint')
+ if(n&&+localStorage.cellsAuto!==n)localStorage.cellsAuto=n
+ if(auto)pack.resize(cellCount())
+ const label=xt('automatic')+' · '+cellCount();if(select.options[0].text!==(auto?label:xt('automatic')))select.options[0].text=auto?label:xt('automatic')
+ button.hidden=!n||auto||n===cellCount()
+ if(button.hidden)return
+ const text=tr('cells')+' '+n+' · '+wordFor(appText,'use');if(button.textContent!==text)button.textContent=text
+ button.onclick=()=>{select.value='auto';select.onchange();render()}
+}
+// When the car stops talking right after charging, that is the news, not the missing data.
+let chargedAt=null
+function chargeNews(t){
+ if(pack.mode(t)==='Laden'&&t-lastFrame<5000)chargedAt={at:Date.now(),t,soc:pack.get('soc',t)??chargedAt?.soc}
+ else if(chargedAt&&(pack.get('gear',t)&&pack.get('gear',t)!=='P'||pack.get('speed',t)>1))chargedAt=null
+ return chargedAt&&(!elm||lastFrame-chargedAt.t<120000)?xt(chargedAt.soc>=99?'chargeDone':'chargeStopped').replace('{n}',clockAt(chargedAt.at)):null
 }
 // One command at a time, straight to the adapter, with the normal connection closed.
 async function askDongle(command,listen,n){
@@ -186,6 +224,8 @@ async function testDongle(){
  if(fine||was&&dongleResult.verdict==='Silent'){
   if(![...$('devices').options].some(x=>x.value===id))$('devices').add(new Option(mine.name,id))
   $('devices').value=id;startRadio()
+  // Then how fast it can go, as soon as the car is heard.
+  if(fine)paceTest.wanted=performance.now()+60000
  }
 }
 function drawDongle(){
@@ -205,19 +245,24 @@ function render(){
  const array=(k,n)=>Array.from({length:n},(_,i)=>g(k+i))
  const cells=array('c',pack.count),valid=cells.filter(Number.isFinite),temps=array('t',pack.count*.75),ts=temps.filter(Number.isFinite)
  const lo=Math.min(...valid),hi=Math.max(...valid)
- suggestCapacity()
+ suggestCapacity();suggestCells()
+ const news=chargeNews(t)
+ $('loudNote').hidden=!(elm?.loud&&elm.canErrors>=10)
  $('connDot').classList.toggle('on',!!elm)
  // Only warn when the car really went silent, not when one slow signal is due.
  const silent=!!elm&&!elm.hold&&phase.includes('luisteren')&&t-lastFrame>8000
  $('connDot').classList.toggle('silent',silent)
  show('statusTxt',phase)
- const line=(elm?.hold?wordFor(appText,'diagBusy'):silent?wordFor(appText,'noData'):'')
+ const line=(elm?.hold?wordFor(appText,'diagBusy'):silent?news||wordFor(appText,'noData'):'')
  if(line)$('statusTxt').textContent=line+' · '+$('statusTxt').textContent
  $('statusTxt').title=$('statusTxt').textContent
  show('gear',g('gear')||'—')
  $('gear').dataset.position=g('gear')||''
- trackDrive(t);drawCharge(t);drawBattery()
- if(elm)elm.view={page:document.hidden?'away':{1:'battery',5:'charge',8:'tech'}[tab]||'dashboard',off:Object.keys(parts).filter(k=>!homePrefs.show[k])}
+ trackDrive(t);trackMinute(t);drawCharge(t);drawBattery()
+ if(elm)elm.view={far:farParts(t),pick:tab===8?techSignals.find(d=>d.key===selected)?.id:null,also:tab===8?[...new Set(techViews.map(x=>x.d.id))]:null,page:document.hidden?'away':{1:'battery',5:'charge',8:'tech'}[tab]||'dashboard',off:Object.keys(parts).filter(k=>!homePrefs.show[k])}
+ // The test compares like with like: always the main screen, complete.
+ if(elm&&paceTest.busy)elm.view={page:'dashboard',off:[],plain:true}
+ watchPace(t)
  dashboard(t,mode,g,p,soc,cap,fmt,ts,valid,lo,hi)
  if(t-tick>=1000){
   for(const k in counts)rates[k]=(counts[k]-(previous[k]||0))*1000/(t-tick)
@@ -226,5 +271,6 @@ function render(){
  liveTech.online=!!elm&&phase.includes('luisteren')
  if(tab===8)renderTech()
 }
+$('oldViewFix').onclick=()=>device?.browserPage?.().catch(()=>{})
 setupCockpit();setupBattery();setupHome();setupTech();setupDrive();setupCharge();setInterval(render,200);render()
 

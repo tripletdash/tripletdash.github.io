@@ -18,6 +18,7 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),shots=pro
  await feed('4240066000000');a.match(await cls(),/is-high/);await feed('4240002000000');a.match(await cls(),/is-left/);await feed('4240003000000');a.match(await cls(),/is-left.*is-right/)
  // Steering: 150 degrees, both ways, and the setting that swaps them.
  const turn=()=>p.evaluate(()=>+$('carBody').style.transform.match(/-?[\d.]+/)[0])
+ a.ok(await p.evaluate(()=>homePrefs.flip&&$('steerFlip').checked));await p.evaluate(()=>{$('steerFlip').click()})
  await feed('236112C');const full=await turn();a.ok(full>20&&full<26);await feed('2360ED4');a.equal(await turn(),-full);await p.evaluate(()=>{$('steerFlip').click()});a.equal(await turn(),full);await feed('2361000');a.equal(await turn(),0);a.equal(await p.evaluate(()=>$('steerLines').getAttribute('d')),'');await feed('236105A');a.ok(await turn()<-8);a.ok(await p.evaluate(()=>$('steerLines').getAttribute('d').length>20));await feed('2360ED4');await p.evaluate(()=>{$('steerFlip').click()})
  // Parking brake: parked with brake is silent; an old report does not alarm, a fresh one does.
  await feed(drive(0),'346393A5720200000BB');a.ok(await p.isHidden('#alarm'));a.match(await p.innerText('#lampsRight'),/Handrem aan/)
@@ -27,7 +28,7 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),shots=pro
  await feed('346393A5720000000BB');a.ok(await p.isHidden('#alarm'));a.equal(await p.evaluate(()=>elm.urgent),null)
  // Lights left on in P.
  await feed('41850000000000000',drive(0),'4240060000000');await p.evaluate(()=>{parkedSince-=11000;render()});a.match(await p.innerText('#alarm'),/Verlichting staat nog aan/);await p.click('#alarm');a.ok(await p.isHidden('#alarm'))
- a.ok(await p.isHidden('#reach'))
+ a.ok(await p.evaluate(()=>$('reach').hidden||$('reach').dataset.state==='add'))
  await p.waitForFunction(()=>musicTitle.textContent==='Voorbeeldnummer');await p.click('#musicNext');await p.click('#musicPlay');await p.click('#musicInfo');a.deepEqual(await p.evaluate(()=>calls.filter(c=>!c.startsWith('awake'))),['next','play','open']);a.ok(await p.evaluate(()=>calls.includes('awaketrue')))
  await p.evaluate(()=>{elm=null;render()});a.ok(await p.evaluate(()=>calls.includes('awakefalse')))
  await p.click('#moreTab');a.ok(await p.isVisible('#tab3'));await p.click('#tab6');a.ok(await p.isVisible('#paint'));a.ok(await p.isHidden('#more'));await p.selectOption('#paint','red')

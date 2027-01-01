@@ -16,9 +16,31 @@ test('CMU, halve module, 80/88 begrenzing',()=>{
   p.frame('6E10100464701400141',1)
   a.equal(p.get('c0',1),3.7);a.equal(p.get('t1',1),21)
   p.frame('6E30600464701400141',1);a.equal(p.get('c44',1),undefined)
-  p.frame('6E10700464701400141',1);a.equal(p.get('c44',1),3.7)
+  // Module 6 does not exist with 80 cells, module 12 neither; 7 to 11 have eight cells.
+  p.frame('6E10600464701400141',1);a.equal(p.get('c40',1),n===88?3.7:undefined)
+  p.frame('6E10700464701400141',1);a.equal(p.get(n===88?'c44':'c40',1),3.7)
   p.frame('6E20C00464701400141',1);a.equal(p.get('c86',1),n===88?3.7:undefined)
+  p.frame('6E40B00464701400141',1);a.ok(Math.abs(p.get(n===80?'c79':'c83',1)-3.705)<1e-9);a.equal(p.get('c80',1),undefined)
  }
+ const p=new Pack(80);for(let m=1;m<=12;m++)for(const k of [1,2,3,4])p.frame('6E'+k+m.toString(16).padStart(2,'0').toUpperCase()+(k===1?'003D3D':'3D3D01')+'01690169',1)
+ a.equal(Object.keys(p.v).filter(k=>/^c\d/.test(k)).length,80);a.equal(Object.keys(p.v).filter(k=>/^t\d/.test(k)).length,60)
+})
+test('the number of cells follows from the pack voltage, also when modules 6 and 12 report values that are not there',()=>{
+ // 88 cells give 361.6 V here, 80 give 328.8 V.
+ const frame=(p,V,at,A=0)=>p.frame('373C8C8'+(32768-A*100).toString(16).padStart(4,'0').toUpperCase()+Math.round(V*10).toString(16).padStart(4,'0').toUpperCase()+'0006',at)
+ const cells=(p,at)=>{for(let m=1;m<=12;m++)for(const k of [1,2,3,4])p.frame('6E'+k+m.toString(16).padStart(2,'0').toUpperCase()+'0046470146'+'0141',at)}
+ for(const [n,real] of [[88,80],[80,88]]){
+  const p=new Pack(n);cells(p,0);const cell=p.get('c0',1);a.ok(cell>3)
+  // Switching on: the voltage is still rising. Driving hard: no conclusion either.
+  for(let i=0;i<5;i++)frame(p,200.8,i*1100);a.equal(p.counted,0)
+  for(let i=0;i<5;i++)frame(p,real*cell,6000+i*1100,60);a.equal(p.counted,0)
+  frame(p,real*cell,12000);frame(p,real*cell,13100);a.equal(p.counted,0);frame(p,real*cell,14200);a.equal(p.counted,real)
+  p.km=5;p.resize(real);a.equal(p.count,real);a.equal(p.km,5);a.equal(p.get('c0',14300),undefined);cells(p,14400);a.equal(Object.keys(p.v).filter(k=>/^c\d/.test(k)).length,real)
+ }
+})
+test('READY, lights and dash speed',()=>{
+ const p=new Pack();for(const [b,r] of [['00',false],['20',true],['30',true],['40',false]]){p.frame('3463A9757'+b+'00000095',1);a.equal(p.get('ready',1),r,b)}
+ p.frame('4240040000000000000',2);a.deepEqual([p.get('side',2),p.get('low',2)],[true,false]);p.frame('4240060000000000000',3);a.deepEqual([p.get('side',3),p.get('low',3)],[true,true])
 })
 test('ontbrekend, corrupt, sentinel',()=>{
  const p=new Pack()
@@ -48,8 +70,20 @@ test('ELM rotatie wacht op prompt na STOPPED en NO DATA',()=>{
  a.equal(e.next(356,false),'ATMA');e.feed('NO DATA\r>',357);a.equal(e.next(358,false),'ATCRA418')
 })
 test('overflow, timeout, adapterfouten',()=>{
- for(const s of ['X'.repeat(513),'BUFFER FULL\r','CAN ERROR\r','STOPPED\r>'])a.throws(()=>simulated(true).e.feed(s,3))
+ for(const s of ['X'.repeat(513),'BUFFER FULL\r','CAN ERROR\r'.repeat(25),'STOPPED\r>'])a.throws(()=>simulated(true).e.feed(s,3))
  a.throws(()=>simulated(false).e.next(7000,false))
+})
+test('a reset that is skipped is asked again, and a sleeping car does not break an STN connection',()=>{
+ const x=new Elm(()=>{},()=>{},new Pack());a.equal(x.next(0,false),'ATZ');x.feed('STOPPED\r>',1);a.equal(x.next(2,false),'ATZ');x.feed('ELM327 v1.5\r>',3);a.equal(x.next(4,false),'ATE0')
+ for(let i=0,y=new Elm(()=>{},()=>{},new Pack());i<9;i++){const c=y.next(i,false);if(i>3)a.equal(c,['ATE0','ATL0','ATS0','ATH1','ATSP6'][i-4]);y.feed(c==='ATZ'?'STOPPED\r>':'OK\r>',i)}
+ const {e}=simulated(true);a.equal(e.next(59000,false),undefined);a.equal(e.next(61000,false),' ');e.feed('STOPPED\r>',61100)
+ a.equal(e.next(61200,false),'ATRV');e.feed('12.4V\r>',61300);a.equal(e.next(61400,false),'STM')
+ // The bus goes quiet: a few errors, a short pause, and listening again.
+ e.feed('CAN ERROR\r>',62000);a.equal(e.next(62100,false),undefined);a.equal(e.next(62600,false),'ATRV');e.feed('12.4V\r>',62700);a.equal(e.next(62800,false),'STM');e.feed('374006E000000000000\r',63000);a.equal(e.canRow,0)
+})
+test('after a diagnosis an STN adapter gets its whole setup back',()=>{
+ const {e}=simulated(true);e.hold=true;e.pending='';e.release();const tx=[];for(let i=0;i<40;i++){const c=e.next(i,false);if(!c)break;tx.push(c);if(c==='STM')break;e.feed('OK\r>',i)}
+ a.deepEqual(tx.slice(0,9),['ATZ','ATE0','ATL0','ATS0','ATH1','ATSP6','ATCAF0','ATCSM1','STFCP']);a.equal(tx.at(-1),'STM')
 })
 test('an adapter without silent mode still works, one without raw frames does not',()=>{
  // Measured on a Veepeak OBDCheck BLE: "ELM327 V1.5", everything OK except ATCSM1.
@@ -91,4 +125,11 @@ test('range from a car with its dash in miles is kept in kilometres; speed and o
  const {Telemetry}=require('../www/telemetry');Pack.milesDash=true
  try{const p=new Pack(88);for(const f of ['346393A57200000002F','412FE64012796002106','2153200000000'])p.frame(f,0);a.ok(Math.abs(p.get('range',0)-47*1.609344)<1e-9);a.equal(p.get('cluster',0),100);a.equal(p.get('odo',0),75670);a.equal(p.get('speed',0),100)}finally{Pack.milesDash=false}
  const p=new Pack(88);p.frame('346393A57200000002F',0);a.equal(p.get('range',0),47)
+})
+
+test('belt, doors, rear window, wipers, indicators: as tried one by one on the car',()=>{
+ const see=f=>{const p=new Pack();p.frame(f,1);return ['belt','door','driverDoor','defog','wiperF','wiperR','left','right'].filter(k=>p.get(k,1)).join()}
+ a.equal(see('42403000C005E7D03FF'),'');a.equal(see('42443000C005E7D03FF'),'belt');a.equal(see('42403000F005E7D03FF'),'door,driverDoor');a.equal(see('42403000D005E8F03FF'),'door')
+ a.equal(see('42403000C005E7D0BFF'),'defog');a.equal(see('42403080C005E7E03FF'),'wiperF');a.equal(see('42403100C005E7E03FF'),'wiperR');a.equal(see('42443030C005E9903FF'),'belt,left,right')
+ const p=new Pack();p.frame('4240400',1);a.equal(p.get('belt',1),undefined)
 })

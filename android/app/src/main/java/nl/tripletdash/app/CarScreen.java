@@ -6,13 +6,20 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -20,8 +27,10 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.OutputStream;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
-/** Media keys, the track name Spotify broadcasts, and keeping the screen on. Needs no permission. */
+/** Media keys, volume, what is playing, and keeping the screen on. Titles of other apps need the user's permission. */
 @CapacitorPlugin(name = "CarScreen")
 public class CarScreen extends Plugin {
     private String track = "";
@@ -130,24 +139,176 @@ public class CarScreen extends Plugin {
         call.resolve();
     }
 
+    private boolean mayReadTitles() {
+        String list = Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
+        if (list == null) return false;
+        for (String x : list.split(":")) {
+            ComponentName name = ComponentName.unflattenFromString(x);
+            if (name != null && name.getPackageName().equals(getContext().getPackageName())) return true;
+        }
+        return false;
+    }
+
+    /** The player that is busy now, or else the last one. Only with the user's permission. */
+    private MediaController player() {
+        if (!mayReadTitles()) return null;
+        try {
+            MediaSessionManager manager = (MediaSessionManager) getContext().getSystemService(Context.MEDIA_SESSION_SERVICE);
+            MediaController first = null;
+            for (MediaController c : manager.getActiveSessions(new ComponentName(getContext(), TitleAccess.class))) {
+                PlaybackState state = c.getPlaybackState();
+                if (state != null && state.getState() == PlaybackState.STATE_PLAYING) return c;
+                if (first == null) first = c;
+            }
+            return first;
+        } catch (RuntimeException error) {
+            return null;
+        }
+    }
+
+    private String nameOf(String app) {
+        try {
+            PackageManager manager = getContext().getPackageManager();
+            return limit(String.valueOf(manager.getApplicationLabel(manager.getApplicationInfo(app, 0))));
+        } catch (PackageManager.NameNotFoundException error) {
+            return "";
+        }
+    }
+
+    private SharedPreferences sound() {
+        return getContext().getSharedPreferences("sound", Context.MODE_PRIVATE);
+    }
+
     @PluginMethod
     public void music(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("track", track);
-        result.put("artist", artist);
+        String title = track;
+        String by = artist;
+        String app = track.isEmpty() ? "" : "Spotify";
+        MediaController now = player();
+        if (now != null) {
+            MediaMetadata data = now.getMetadata();
+            String t = data == null ? null : data.getString(MediaMetadata.METADATA_KEY_TITLE);
+            if (t == null && data != null) t = data.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+            String a = data == null ? null : data.getString(MediaMetadata.METADATA_KEY_ARTIST);
+            if (a == null && data != null) a = data.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+            title = limit(t);
+            by = limit(a);
+            app = nameOf(now.getPackageName());
+        }
+        result.put("track", title);
+        result.put("artist", by);
+        result.put("app", app);
+        result.put("titles", mayReadTitles());
         result.put("playing", audio().isMusicActive());
+        level(result);
         call.resolve(result);
+    }
+
+    private void level(JSObject result) {
+        AudioManager audio = audio();
+        int now = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        result.put("volume", now);
+        result.put("max", audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        result.put("fixed", audio.isVolumeFixed());
+        // Turned up with the car's own knob: the remembered level is no longer needed.
+        if (now > 0 && sound().contains("before")) sound().edit().remove("before").apply();
+    }
+
+    /** One step up or down, or silence and back to the level before it. The answer is the real level. */
+    @PluginMethod
+    public void volume(PluginCall call) {
+        String what = call.getString("to", "");
+        AudioManager audio = audio();
+        int now = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        int most = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        int wanted;
+        if (what.equals("up")) wanted = now == 0 ? Math.max(1, sound().getInt("before", 1)) : now + Math.max(1, most / 30);
+        else if (what.equals("down")) wanted = now - Math.max(1, most / 30);
+        else if (what.equals("mute")) wanted = now > 0 ? 0 : sound().getInt("before", Math.max(1, most / 4));
+        else {
+            call.reject("INVALID");
+            return;
+        }
+        wanted = Math.max(0, Math.min(most, wanted));
+        try {
+            if (wanted == 0 && now > 0) sound().edit().putInt("before", now).apply();
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, wanted, 0);
+        } catch (RuntimeException error) {
+            // “Do not disturb” can refuse this.
+            call.reject("REFUSED");
+            return;
+        }
+        JSObject result = new JSObject();
+        level(result);
+        call.resolve(result);
+    }
+
+    /** Apps the user can choose from. Players come first; a radio's own FM app often does not say it is one. */
+    @PluginMethod
+    public void musicApps(final PluginCall call) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                PackageManager manager = getContext().getPackageManager();
+                Set<String> players = new HashSet<>();
+                for (ResolveInfo x : manager.queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) players.add(x.serviceInfo.packageName);
+                for (ResolveInfo x : manager.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC), 0)) players.add(x.activityInfo.packageName);
+                JSArray list = new JSArray();
+                Set<String> seen = new HashSet<>();
+                seen.add(getContext().getPackageName());
+                for (ResolveInfo x : manager.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+                    String app = x.activityInfo.packageName;
+                    if (!seen.add(app)) continue;
+                    JSObject row = new JSObject();
+                    row.put("id", app);
+                    row.put("name", limit(String.valueOf(x.loadLabel(manager))));
+                    row.put("player", players.contains(app));
+                    list.put(row);
+                }
+                JSObject result = new JSObject();
+                result.put("apps", list);
+                call.resolve(result);
+            }
+        }, "tripletdash-apps").start();
     }
 
     @PluginMethod
     public void openMusic(PluginCall call) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:"));
+            String app = call.getString("app", "");
+            Intent intent = app.isEmpty() ? new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")) : getContext().getPackageManager().getLaunchIntentForPackage(app);
+            if (intent == null) {
+                call.reject("UNAVAILABLE");
+                return;
+            }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(intent);
             call.resolve();
         } catch (RuntimeException error) {
             call.reject("UNAVAILABLE");
+        }
+    }
+
+    /** Android's page where the user gives or takes back access to the titles. */
+    @PluginMethod
+    public void titleAccess(PluginCall call) {
+        try {
+            getActivity().startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+            call.resolve();
+        } catch (RuntimeException error) {
+            call.reject("NOT_SUPPORTED");
+        }
+    }
+
+    /** The Play Store page of the built-in browser, for devices with an old one. */
+    @PluginMethod
+    public void browserPage(PluginCall call) {
+        try {
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")));
+            call.resolve();
+        } catch (RuntimeException error) {
+            call.reject("NOT_SUPPORTED");
         }
     }
 

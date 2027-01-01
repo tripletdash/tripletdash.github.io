@@ -37,7 +37,8 @@ try{places=JSON.parse(localStorage.places||'{}')||{}}catch{}
 const savePlaces=()=>{try{localStorage.places=JSON.stringify(places)}catch{}}
 const naviOn=()=>homePrefs.show.navi
 const naviMoving=()=>pack.get('speed',performance.now())>=3
-const routeActive=()=>!!navi.state?.allowed&&navi.state.leftDistance>0&&navi.state.hasDestination
+// A route that was just ended here counts as gone at once; OsmAnd needs a moment.
+const routeRuns=()=>!!navi.state?.allowed&&navi.state.leftDistance>0&&navi.state.hasDestination,routeActive=()=>!navi.stopping&&!navi.released&&routeRuns()
 const turnAngles={C:0,KL:-25,KR:25,TSLL:-45,TSLR:45,TL:-90,TR:90,TSHL:-135,TSHR:135}
 // Own arrows: a stem that bends in the direction of the turn.
 function turnArt(type=''){
@@ -72,6 +73,7 @@ function setupNavi(){
   if(inFront){fold(true)();return}
   navi.front=true;fold(false)();if(tab!==0)openTab(0);scrollTo(0,0);pollNavi()
  })
+ on('naviEnd',()=>stopRoute())
  on('naviResume',()=>{if(navi.last)startNavi(navi.last)})
  on('naviForget',()=>{places={};rememberGoal(null);savePlaces();drawNavi()})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){returned();pollNavi()}})
@@ -113,10 +115,26 @@ async function pollNavi(){
   if(navi.until&&Date.now()>navi.until){navi.until=0;navi.note='noRoute'}
  }
  drawNavi()
- clearTimeout(navi.timer);if(naviOn())navi.timer=setTimeout(pollNavi,routeActive()?1000:navi.until||navi.gone?1500:6000)
+ clearTimeout(navi.timer);if(naviOn())navi.timer=setTimeout(pollNavi,routeActive()||navi.stopping||navi.released?1000:navi.until||navi.gone?1500:6000)
 }
 function followGoal(){
  const s=navi.state
+ const ended=!!s?.allowed&&!routeRuns()
+ if(navi.stopping){
+  const age=Date.now()-navi.stopping
+  if(ended)stopped()
+  // Without an open map OsmAnd does not listen in the background. Its own screen does, for a moment, and only standing still.
+  else if(!navi.halted&&!naviMoving()&&(age>2500||s&&!s.mapOpen)){navi.halted=true;navEvent('stopping through the map');navDevice.halt?.({bar:barLabels(),look:document.documentElement.dataset.skin})?.catch?.(()=>{})}
+  // Whatever OsmAnd does: here the route is let go, until it ends there or another one starts.
+  else if(age>(navi.halted?12000:4000)){navi.released={lat:s?.goalLat,lon:s?.goalLon};navEvent('route let go');stopped()}
+  return
+ }
+ if(navi.released){
+  const r=navi.released,other=routeRuns()&&r.lat!=null&&s.goalLat!=null&&(Math.abs(r.lat-s.goalLat)>.002||Math.abs(r.lon-s.goalLon)>.002)
+  navi.ended=ended?(navi.ended||0)+1:0
+  if(!other&&navi.ended<3)return
+  navi.released=null;navi.ended=0
+ }
  if(routeActive()){
   if(navi.gone>=3||!navi.left)navEvent('route active')
   navi.gone=0;navi.left=s.leftDistance;navi.pending=null
@@ -134,6 +152,14 @@ async function launchNavi(target){
  navi.note='opened';drawNavi();navEvent('start on the map')
  try{await navDevice.launch({...target,bar:barLabels(),look:document.documentElement.dataset.skin})}catch(e){navi.until=0;navi.note='failed';navEvent('map did not open '+(e?.message||''))}
 }
+/** Ends the route in OsmAnd on request. It is not reported as lost and not offered again. */
+async function stopRoute(after=null){
+ if(!routeActive())return
+ navi.after=typeof after==='function'?after:null;navi.halted=false;navi.stopping=Date.now();navi.left=navi.gone=navi.until=0;navi.pending=null;navi.note='';rememberGoal(null);navEvent('route stopped here');drawNavi()
+ try{await within(navDevice.control({action:'stop'}),5000)}catch(e){navEvent('route did not stop '+(e?.message||''))}
+ pollNavi()
+}
+function stopped(){const go=navi.after;navi.stopping=0;navi.after=null;drawNavi();if(go&&!naviMoving()&&$('goalPop').hidden)go()}
 async function findPlace(){
  const text=$('naviTo').value.trim();if(text.length<2||navi.busy||naviMoving())return
  const s=navi.state
@@ -154,7 +180,7 @@ function goPlace(key){
 }
 async function startNavi(place){
  const target={name:place.name,lat:String(place.lat),lon:String(place.lon)}
- navi.results=[];$('naviTo').value='';navi.until=Date.now()+45000;navi.pending=null;rememberGoal({...target,at:Date.now()})
+ navi.results=[];$('naviTo').value='';navi.until=Date.now()+45000;navi.pending=null;navi.stopping=0;navi.released=navi.after=null;rememberGoal({...target,at:Date.now()})
  if(navi.state?.mapOpen){
   navi.note='planning';navi.pending={target,at:Date.now()};navEvent('start in background');drawNavi()
   try{await within(navDevice.go(target),5000)}catch{navi.pending=null;await launchNavi(target)}
@@ -180,7 +206,7 @@ function paintNavi(){
  $('barAsk').hidden=!navi.askBar;$('barLine').hidden=!navDevice;$('navBar').checked=homePrefs.navBar!==false;{const ask=homePrefs.navBar!==false&&!navi.barAllowed;$('barHelp').textContent=ask?xt('barSteps'):'';$('barAppInfo').hidden=!ask}
  $('naviNote').textContent=navi.note&&(ready||navi.note==='lost')?(navi.note==='lost'?xt('navLost'):nt(navi.note)):'';$('naviNote').hidden=!$('naviNote').textContent
  const label=(id,key)=>{$(id).textContent=nt(key)}
- label('naviGo','find');label('naviMap','map');label('naviMap2','map');label('naviMap3','map');label('naviAllow','allow');label('naviForget','forget')
+ label('naviGo','find');$('naviEnd').textContent=xt('navStop');label('naviMap','map');label('naviMap2','map');label('naviMap3','map');label('naviAllow','allow');label('naviForget','forget')
  for(const [id,key] of [['naviHome','home'],['naviWork','work']]){label(id,key);$(id).classList.toggle('empty',!places[key])}
  $('naviTo').placeholder=nt('to');$('naviTo').setAttribute('aria-label',nt('to'));$('naviForget').hidden=!places.home&&!places.work
  for(const e of document.querySelectorAll('[data-n]'))e.textContent=nt(e.dataset.n)

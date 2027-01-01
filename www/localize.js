@@ -37,7 +37,7 @@ function initLanguage(){
  const walker=document.createTreeWalker(document.querySelector('.app'),NodeFilter.SHOW_TEXT)
  while(walker.nextNode()){
   const node=walker.currentNode,v=node.nodeValue.trim()
-  if(!v||node.parentElement.closest('#lang,#p1,#p4,#p7,#navi,#speedCard,#unitCard,#iconCard,#autoCard,#backup,#about,#versionCard,#classicHelp,#firstHelp,#badAdapter,#chargeTiles,#chargeEta,#chargerInfo,#chargeAlert,#chargePlotBox,#chargeNotice,#dongleTest,#dongleResult,#parts,#climate,#devices,#summary,#stats,#ages,#editor,#info,#logArea'))continue
+  if(!v||node.parentElement.closest('#lang,#p1,#p4,#p7,#navi,#speedCard,#unitCard,#iconCard,#autoCard,#backup,#about,#versionCard,#classicHelp,#firstHelp,#badAdapter,#chargeTiles,#chargeEta,#chargerInfo,#chargeAlert,#chargePlotBox,#chargeNotice,#updateCard,#musicCard,#warnCard,#tryClassic,#loudNote,#oldView,#cells,#cellsHint,#volume,#dongleTest,#dongleResult,#paceCard,#pacePop,#parts,#climate,#devices,#summary,#stats,#ages,#editor,#info,#logArea'))continue
   if(nlKeys.has(v)||aliases[v]||v.includes(' · ')||v.startsWith('BMS /')||v==='Filter')nodes.push([node,v])
  }
  function update(){
@@ -45,7 +45,7 @@ function initLanguage(){
   for(const [node,v] of nodes)node.nodeValue=' '+local(v)+' '
   $('langNote').textContent=localKeys.some(k=>!translations[k][Object.keys(languages).indexOf(locale)])?'⚠ EN':''
   $('gear').setAttribute('aria-label',tr('gear'))
-  refreshEditor();translateHome();translateDrive();translateSupport();translateTech()
+  refreshEditor();translateHome();translateDrive();translateSupport();translateReport();translateTech()
   show('info',phase);render()
   if(typeof drawDiagnosis==='function')drawDiagnosis()
  }

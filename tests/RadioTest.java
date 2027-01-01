@@ -16,7 +16,7 @@ public class RadioTest {
  static void open(boolean ble,boolean tidy){PluginCall c=new PluginCall().with("id","AA").with("ble",ble);if(tidy)c.with("tidy",true);r.open(c);ok(c.error==null,"open: "+c.error);}
  static JSObject settle(long ms)throws Exception{for(long t=System.nanoTime()+ms*1000000;System.nanoTime()<t;){JSObject o=poll();if(!o.get("state").equals("connecting"))return o;Thread.sleep(5);}return poll();}
  public static void main(String[] x)throws Exception{
-  Handler.speed=.02;JSObject o;
+  Handler.speed=.02;Radio.FIRST=160;Radio.NEXT=100;Radio.PAIRING=560;JSObject o;
   // The normal way works: exactly one attempt, same text in the log as before, commands and answers.
   fresh("1",false);open(false,true);o=settle(3000);ok(o.get("state").equals("ready")&&o.get("detail").equals("RFCOMM SPP"),"normal "+o);ok(d.tried.toString().equals("[1]"),"one attempt");
   r.send(new PluginCall().with("cmd","ATZ"));Thread.sleep(80);ok(poll().get("data").equals("OK\r>"),"answer");
@@ -28,6 +28,8 @@ public class RadioTest {
   fresh("no",false);open(false,true);o=settle(5000);ok(o.get("state").equals("error")&&((String)o.get("detail")).contains("read failed"),"refused "+o);ok(d.tried.toString().equals("[1, 2, 3]"),"three ways");
   // An adapter that never answers: it does not wait forever.
   fresh("hang",false);open(false,true);o=settle(6000);ok(o.get("state").equals("error"),"hanging "+o);
+  // One that does not even let go when closed: the next way still gets its turn.
+  fresh("stuck",false);open(false,true);o=settle(6000);ok(o.get("state").equals("error")&&d.tried.size()==3&&((String)o.get("detail")).contains("timeout"),"stuck "+o);
   // Not paired: only the normal way, so Android asks for the code once.
   fresh("no",false);d.bond=10;open(false,true);o=settle(3000);ok(o.get("state").equals("error")&&d.tried.size()==1,"not paired");
   // Stopped or replaced while connecting: the old attempt never comes back.

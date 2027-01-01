@@ -24,6 +24,12 @@ jobs:
           mkdir -p /tmp/guard
           javac -d /tmp/guard android/app/src/main/java/nl/tripletdash/app/Guard.java tests/GuardTest.java
           java -cp /tmp/guard nl.tripletdash.app.GuardTest
+      - name: Updates
+        run: |
+          mkdir -p /tmp/updates
+          curl -sfL -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          javac -cp /tmp/json.jar -d /tmp/updates android/app/src/main/java/nl/tripletdash/app/Release.java tests/ReleaseTest.java
+          java -cp /tmp/json.jar:/tmp/updates nl.tripletdash.app.ReleaseTest
   apk:
     needs: test
     runs-on: ubuntu-latest
@@ -55,12 +61,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.KEYSTORE_PASSWORD || '' }}
           KEY_ALIAS: tripletdash
         run: sh ./gradlew --no-daemon :app:assembleRelease
-      - name: The app must not have internet access
+      - name: Collect the app and list its permissions
         run: |
           apk=$(ls android/app/build/outputs/apk/release/*.apk)
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt" dump permissions "$apk" | tee permissions.txt
-          ! grep -q 'android.permission.INTERNET' permissions.txt
           mkdir out && cp "$apk" "out/TripletDash-$(node -p "require('./package.json').version").apk"
           cd out && sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4

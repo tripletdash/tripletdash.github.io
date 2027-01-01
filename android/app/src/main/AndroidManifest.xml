@@ -7,11 +7,23 @@
     <!-- Car radio: open after starting, only when the user switches it on -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Looking for a new version on GitHub, only after pressing the button and confirming. See Updates.java. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Navigation through OsmAnd, only when the user switches it on -->
     <queries>
         <package android:name="net.osmand" />
         <package android:name="net.osmand.plus" />
         <package android:name="net.osmand.dev" />
+        <!-- To choose your own music or radio app -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
     </queries>
 
     <application
@@ -137,6 +149,16 @@
         <receiver
             android:name=".AdapterWatch"
             android:exported="false" />
+
+        <!-- Titles of any music app, only after the user allows it in Android. The service itself does nothing. -->
+        <service
+            android:name=".TitleAccess"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

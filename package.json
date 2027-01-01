@@ -1,7 +1,7 @@
 {
   "name": "tripletdash",
-  "version": "1.0.0-beta.3",
-  "previousVersion": "1.0.0-beta.2",
+  "version": "1.0.0-beta.4",
+  "previousVersion": "1.0.0-beta.3",
   "description": "Unofficial dashboard and diagnosis app for the Mitsubishi i-MiEV, Peugeot iOn and Citroën C-Zero",
   "scripts": {
     "test": "node --test tests/*.test.js",

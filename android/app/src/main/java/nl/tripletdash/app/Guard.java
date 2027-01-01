@@ -10,7 +10,7 @@ final class Guard {
  private static boolean read,session;
  static String permission(int api){return api>=31?"modern":"old";}
  static boolean allowed(String x){
-  return x!=null&&x.matches("ST(I|M|FCP|FAP[0-7][0-9A-F]{2},7FF)| |AT(Z|I|E0|L0|S0|H1|SP6|CSM1|CAF0|RV|MA|CRA[0-7][0-9A-F]{2}|CM7(F[0F]|C0|DF)|CF[0-7][0-9A-F]{2})");
+  return x!=null&&x.matches("ST(I|M|FCP|FAP[0-7][0-9A-F]{2},7FF)| |AT(Z|I|E0|L0|S0|H1|SP6|CSM1|CAF0|RV|MA|CRA[0-7][0-9A-F]{2}|CM(7(F[0F]|C0|DF)|09E|080)|CF[0-7][0-9A-F]{2})");
  }
  static synchronized void reset(){header=filter="";read=session=false;}
  /** Clearing needs, on one ECU and in this order: read, diagnostic session, explicit target. */
@@ -35,6 +35,8 @@ final class Guard {
   if(x.equals("1092")){session=true;return true;}
   if(x.equals("1081")){session=false;return true;}
   if(x.equals("1A87"))return true;
+  // The battery computer's own figures, such as the measured capacity. Reading only, and only there.
+  if(x.equals("2101"))return header.equals("761");
   if(!x.equals("14FF00")||!read||!session||!header.equals(clear)||!CLEARABLE.contains(header+" "))return false;
   read=session=false;return true;
  }

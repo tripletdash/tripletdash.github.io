@@ -2,7 +2,7 @@
 
 Dashboard, battery, charging and fault codes for the **Mitsubishi i-MiEV**, **Peugeot iOn** and **Citroën C-Zero**, on an Android phone or Android car radio with a Bluetooth OBD adapter.
 
-Free, open source, no advertisements, no account, and **no internet permission**: nothing leaves your device unless you share it yourself.
+Free, open source, no advertisements, no account. The app **only goes online when you look for updates yourself**, and then sends nothing about you or your car. Nothing leaves your device unless you share it.
 
 > **Test version.** Developed on one car: an i-MiEV HA3W (Europe, 2011) with a replaced battery. Feedback from other cars, above all with the original battery, is very welcome.
 >
@@ -21,7 +21,7 @@ Free, open source, no advertisements, no account, and **no internet permission**
 ## What you need
 
 - Android 10 or newer
-- A Bluetooth OBD adapter that can filter messages. Tested: **Vgate iCar Pro**. OBDLink LX/MX+ and vLinker MC+ should work but are not tested yet. Many cheap "ELM327 mini" copies do not work; the app has a **Test adapter** button that tells you.
+- A Bluetooth OBD adapter that can filter messages. Tested: **Vgate iCar Pro**. Confirmed by owners: vLinker MC+, iCar 2, Veepeak OBDCheck BLE and OBDLink LX (Classic only). Many cheap "ELM327 mini" copies do not work; the app has a **Test adapter** button that tells you.
 
 ## Install
 

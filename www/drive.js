@@ -1,27 +1,57 @@
 'use strict'
 // Trips, charging sessions, monthly capacity, warnings, automatic connection and backup. Everything stays on this device.
-const record={trips:[],charges:[],health:[],trip:null,charge:null,price:null}
+const record={trips:[],charges:[],health:[],trip:null,charge:null,price:null,recent:[],goal:null}
 const numeric=x=>typeof x==='number'&&Number.isFinite(x)
 function cleanRecord(x){
  // The power curve: pairs of numbers only.
  const curve=r=>{if(r?.p)r.p=Array.isArray(r.p)?r.p.filter(q=>Array.isArray(q)&&q.length===2&&q.every(numeric)).slice(-700):[];return r}
  const row=(r,keys)=>r&&typeof r==='object'&&keys.every(k=>numeric(r[k]))
  return {trips:(Array.isArray(x?.trips)?x.trips:[]).filter(r=>row(r,['at','end','km','kWh','regen'])).slice(-500),charges:(Array.isArray(x?.charges)?x.charges:[]).filter(r=>row(r,['at','end','kWh'])).slice(-500).map(curve),
-  health:(Array.isArray(x?.health)?x.health:[]).filter(r=>row(r,['Ah'])&&/^\d{4}-\d\d$/.test(r.m)).slice(-120),trip:row(x?.trip,['at','end','km','kWh','regen'])?x.trip:null,charge:row(x?.charge,['at','end','kWh'])?curve(x.charge):null,price:numeric(x?.price)&&x.price>=0?x.price:null}
+  health:(Array.isArray(x?.health)?x.health:[]).filter(r=>row(r,['Ah'])&&/^\d{4}-\d\d$/.test(r.m)).slice(-120),trip:row(x?.trip,['at','end','km','kWh','regen'])?x.trip:null,charge:row(x?.charge,['at','end','kWh'])?curve(x.charge):null,price:numeric(x?.price)&&x.price>=0?x.price:null,
+  recent:(Array.isArray(x?.recent)?x.recent:[]).filter(r=>Array.isArray(r)&&r.length===2&&r.every(numeric)&&r[0]>=0).slice(-60),
+  goal:row(x?.goal,['km','done','at'])&&x.goal.km>0&&x.goal.km<2000?{km:x.goal.km,done:Math.max(0,x.goal.done),at:x.goal.at,odo:numeric(x.goal.odo)?x.goal.odo:null}:null}
 }
 try{Object.assign(record,cleanRecord(JSON.parse(localStorage.record||'{}')))}catch{}
 const saveRecord=()=>{try{localStorage.record=JSON.stringify(record)}catch{}}
 const pauseTrip=15*60000,pauseCharge=15*60000
 let seenPack=null,seen={km:0,energy:0,regen:0,charge:0},savedAt=0
 /** Adds what the current connection measured since the previous call. Works across reconnects. */
-function follow(p,now,soc,rec=record){
+function follow(p,now,soc,rec=record,cap=0){
  if(seenPack!==p){seenPack=p;seen={km:0,energy:0,regen:0,charge:0}}
  const d={};for(const k in seen){d[k]=Math.max(k==='energy'?-1e9:0,p[k]-seen[k]);seen[k]=p[k]}
  if(rec.trip&&now-rec.trip.end>pauseTrip){if(rec.trip.km>=.3)rec.trips.push(rec.trip);rec.trip=null;rec.trips.splice(0,rec.trips.length-500);rec.changed=true}
- if(rec.charge&&now-rec.charge.end>pauseCharge){delete rec.charges[rec.charges.length-1]?.p;if(rec.charge.kWh>=.1)rec.charges.push(rec.charge);rec.charge=null;rec.charges.splice(0,rec.charges.length-500);rec.changed=true}
+ // Charged while the app was closed or cut off: the rise of the battery level tells how much was missed. Marked as an estimate.
+ const missed=x=>{const rise=soc-x.soc1;if(cap>0&&x.soc1!=null&&rise>=1&&now-x.end<14*3600000){x.kWh+=rise*cap/100;x.soc1=soc;x.est=true;rec.changed=true}}
+ if(rec.charge&&now-rec.charge.end>pauseCharge&&(soc!=null||now-rec.charge.end>14*3600000||!(cap>0))){
+  missed(rec.charge)
+  delete rec.charges[rec.charges.length-1]?.p;if(rec.charge.kWh>=.1)rec.charges.push(rec.charge);rec.charge=null;rec.charges.splice(0,rec.charges.length-500);rec.changed=true}
  if(d.km>0){const x=rec.trip||(rec.trip={at:now,end:now,km:0,kWh:0,regen:0,soc0:soc??null,soc1:null});x.end=now;x.km+=d.km;x.kWh+=d.energy;x.regen+=d.regen;x.soc0??=soc??null;x.soc1=soc??x.soc1}
  else if(rec.trip&&d.energy)rec.trip.kWh+=d.energy
+ if(d.km>0||d.energy)addRecent(rec,d.km,d.energy)
+ if(rec.goal)rec.goal.done+=d.km
+ if(d.charge>0&&rec.charge&&cap>0&&now-rec.charge.end>60000){if(soc==null){seen.charge-=d.charge;return}missed(rec.charge)}
  if(d.charge>0){const x=rec.charge||(rec.charge={at:now,end:now,kWh:0,soc0:soc??null,soc1:null});x.end=now;x.kWh+=d.charge;x.soc0??=soc??null;x.soc1=soc??x.soc1}
+}
+/** The last five kilometres in pieces of 100 metres, kept after the car is switched off. Heating at a standstill counts as well. */
+function addRecent(rec,km,kWh){
+ const l=rec.recent=Array.isArray(rec.recent)?rec.recent:[];let x=l[l.length-1]
+ if(!x||x[0]>=.1)l.push(x=[0,0])
+ x[0]+=km;x[1]+=kWh
+ let sum=l.reduce((s,y)=>s+y[0],0);while(l.length>1&&sum-l[0][0]>=5)sum-=l.shift()[0]
+}
+/** Usage over those kilometres; nothing when there is too little to say something. */
+function recentUsage(rec=record){
+ let km=0,kWh=0;for(const x of rec.recent||[]){km+=x[0];kWh+=x[1]}
+ return km>=.5?100*kWh/km:null
+}
+/** A distance somebody typed in: what is left of it. The odometer covers what was driven without a connection. */
+function goalLeft(rec,odo,now){
+ const g=rec.goal;if(!g)return 0
+ if(odo>0){if(g.odo==null)g.odo=odo-Math.floor(g.done);else g.done=Math.max(g.done,odo-g.odo-1)}
+ const left=g.km-g.done
+ // Arrived, or from another day.
+ if(left<=0||now-g.at>24*3600000){rec.goal=null;rec.changed=true;return 0}
+ return left
 }
 /** Usage over the last 100 km of saved trips: a steadier basis than the current trip alone. */
 function ownUsage(rec=record){
@@ -45,7 +75,7 @@ function notice(t,g){
 let driveSecond=0
 function trackDrive(t){
  const now=Date.now(),g=k=>pack.get(k,t)
- follow(pack,now,g('soc'))
+ follow(pack,now,g('soc'),record,+$('capacity').value)
  if(t-driveSecond<1000)return
  driveSecond=t
  const ah=liveTech.channels.Ah?.x,m=new Date(now).toISOString().slice(0,7)
@@ -69,7 +99,7 @@ function drawTrips(){
  const list=(id,rows,empty,line)=>{const root=$(id);root.replaceChildren();if(!rows.length){element(root,'p',xt(empty));return}for(const x of rows.slice(-40).reverse()){const e=element(root,'div');element(e,'b',day(x.at)+' '+clockAt(x.at));const [a,b]=line(x);element(e,'span',a);element(e,'small',b)}}
  const socs=x=>x.soc0!=null&&x.soc1!=null?' · '+Math.round(x.soc0)+' → '+Math.round(x.soc1)+' %':''
  list('tripList',record.trips,'noTrips',x=>[techNumber(+dist(x.km).toFixed(1))+' '+distUnit()+' · '+u(x)+' '+usageUnit(),techNumber(+x.kWh.toFixed(2))+' kWh'+socs(x)+money(x.kWh)])
- list('chargeList',loads,'noCharges',x=>[techNumber(+x.kWh.toFixed(2))+' kWh'+money(x.kWh),clockAt(x.at)+' – '+clockAt(x.end)+socs(x)])
+ list('chargeList',loads,'noCharges',x=>[techNumber(+x.kWh.toFixed(2))+' kWh'+(x.est?' ('+xt('estimate')+')':'')+money(x.kWh),clockAt(x.at)+' – '+clockAt(x.end)+socs(x)])
  // Usage of the last trips as bars.
  const bars=record.trips.filter(x=>x.km>=1).slice(-20),most=Math.max(...bars.map(x=>100*x.kWh/x.km),1);$('tripBars').innerHTML=bars.map(x=>'<i style="height:'+Math.max(4,70*Math.max(0,100*x.kWh/x.km)/most).toFixed(0)+'px" title="'+u(x)+'"></i>').join('')
 }
@@ -103,13 +133,13 @@ async function autoConnect(){
  }finally{if(autoRun===n)autoRun=0}
 }
 // The phone froze the app for a long time while connected. Let the adapter go; with the screen on, look for it again.
-async function wokeUp(){await stopRadio();status(xt('asleep'));comeBack()}
+async function wokeUp(){await stopRadio();status([chargeNews(performance.now()),xt('asleep')].filter(Boolean).join(' · '));comeBack()}
 async function releaseRadio(){released=true;autoRun=0;await stopRadio();status(xt('released'))}
 // A sleeping car: stop asking, so adapter, 12V battery and other devices are left alone.
 function sleepCheck(t){
  if(!target){lastData=0;return}
  if(!lastData||lastFrame>lastData)lastData=Math.max(t-1,lastFrame)
- if(!elm?.hold&&t-lastData>600000){lastData=0;stopRadio().then(()=>status(xt('asleep')))}
+ if(!elm?.hold&&t-lastData>600000){lastData=0;const news=chargeNews(t);stopRadio().then(()=>status([news,xt('asleep')].filter(Boolean).join(' · ')))}
 }
 async function drawAuto(set){
  const has=!!device?.autostart;$('autoRadio').hidden=!has
@@ -123,13 +153,13 @@ function setupDrive(){
  $('speedLess').onclick=step(-1);$('speedMore').onclick=step(1)
  $('night').onchange=()=>{homePrefs.night=$('night').value;saveHome()}
  $('price').value=record.price??'';$('price').onchange=()=>{const x=parseFloat(String($('price').value).replace(',','.'));record.price=numeric(x)&&x>=0&&x<10?x:null;saveRecord();drawTrips()}
- let armed=0;$('clearHistory').onclick=()=>{if(Date.now()-armed>5000){armed=Date.now();$('clearHistory').textContent=xt('sure');setTimeout(translateDrive,5000);return}armed=0;Object.assign(record,{trips:[],charges:[],trip:null,charge:null});saveRecord();translateDrive()}
+ let armed=0;$('clearHistory').onclick=()=>{if(Date.now()-armed>5000){armed=Date.now();$('clearHistory').textContent=xt('sure');setTimeout(translateDrive,5000);return}armed=0;Object.assign(record,{trips:[],charges:[],trip:null,charge:null});saveRecord();clearMinutes();translateDrive()}
  homePrefs.auto=homePrefs.auto!==false;$('autoConnect').checked=homePrefs.auto;$('autoConnect').onchange=()=>{homePrefs.auto=$('autoConnect').checked;saveHome()}
  $('autoBoot').onchange=()=>drawAuto({boot:$('autoBoot').checked});$('autoWake').onchange=()=>drawAuto({wake:$('autoWake').checked})
  for(const id of ['autoOverlay'])$(id).onclick=()=>{navDevice?.barAccess().catch(()=>{})}
  for(const id of ['autoAppInfo','barAppInfo'])$(id).onclick=()=>{device?.appInfo().catch(()=>{})}
  $('releaseBtn').onclick=releaseRadio;$('mineBtn').onclick=()=>{released=false;autoConnect()}
- $('backupSave').onclick=async()=>{try{await shareText('TripletDash-backup',JSON.stringify({app:'tripletdash',version:1,record,home:homePrefs,places,capacity:localStorage.capacity!=null?$('capacity').value:null,cells:$('cells').value}))}catch{$('backupStatus').textContent=st('failed')}}
+ $('backupSave').onclick=async()=>{try{await shareText('TripletDash-backup',JSON.stringify({app:'tripletdash',version:1,record,home:homePrefs,places,capacity:localStorage.capacity!=null?$('capacity').value:null,cells:String(cellCount())}))}catch{$('backupStatus').textContent=st('failed')}}
  $('backupLoad').onclick=()=>$('backupFile').click()
  $('backupFile').onchange=async()=>{try{restoreBackup(JSON.parse(await $('backupFile').files[0].text()));$('backupStatus').textContent=xt('backupDone')}catch{$('backupStatus').textContent=xt('backupBad')}$('backupFile').value=''}
  const chrome=+(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1];$('oldView').hidden=!(chrome<84)
@@ -168,6 +198,6 @@ function translateDrive(){
  for(const e of document.querySelectorAll('[data-x]'))e.textContent=xt(e.dataset.x)
  $('night').replaceChildren(...[['off','nightOff'],['on','nightOn'],['auto','nightAuto']].map(([v,k])=>new Option(xt(k),v)));$('night').value=homePrefs.night
  drawDongle();translateCharge();$('firstHelp').hidden=!!mine;$('mineBtn').hidden=!mine;$('mineBtn').textContent=xt('connectNow')+(mine?' · '+mine.name.split(' · ')[0]:'')
- drawVersion();$('mailLog').hidden=!mailAddress;tripsShape='';drawTrips();drawBattery(true)
+ drawVersion();translateUpdates();drawPace();$('mailLog').hidden=!mailAddress;tripsShape='';drawTrips();drawBattery(true)
 }
-if(typeof module!=='undefined')module.exports={follow,ownUsage,hoursToFull,cleanRecord}
+if(typeof module!=='undefined')module.exports={goalLeft,recentUsage,follow,ownUsage,hoursToFull,cleanRecord}

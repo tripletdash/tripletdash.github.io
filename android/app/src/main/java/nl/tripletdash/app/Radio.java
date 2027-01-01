@@ -129,6 +129,16 @@ public class Radio extends Plugin {
   if(way==2)return d.createInsecureRfcommSocketToServiceRecord(spp);
   return (BluetoothSocket)d.getClass().getMethod("createRfcommSocket",int.class).invoke(d,1);
  }
+ // Milliseconds for each attempt. Pairing takes longer, because somebody has to type a code.
+ static int FIRST=7000,NEXT=5000,PAIRING=28000;
+ // On some phones connect() does not even come back after closing the socket, so it gets a thread of its own.
+ private static void connect(BluetoothSocket s,int limit) throws Exception {
+  final Exception[] wrong=new Exception[1];
+  Thread t=new Thread(()->{try{s.connect();}catch(Exception e){wrong[0]=e;}},"tripletdash-connect");
+  t.setDaemon(true);t.start();t.join(limit);
+  if(t.isAlive()){try{s.close();}catch(Exception ignored){}throw new IOException("Classic timeout");}
+  if(wrong[0]!=null)throw wrong[0];
+ }
  private void classic(BluetoothDevice d,int n){
   String first=null;
   try{
@@ -141,10 +151,7 @@ public class Radio extends Plugin {
     BluetoothSocket s=null;boolean connected=false;
     try{
      synchronized(this){if(epoch!=n)return;s=socketFor(d,way);socket=s;}
-     final BluetoothSocket mine=s;
-     Runnable limit=()->{try{mine.close();}catch(Exception ignored){}};
-     timer.postDelayed(limit,paired?8000:28000);
-     try{s.connect();}finally{timer.removeCallbacks(limit);}
+     connect(s,!paired?PAIRING:way==1?FIRST:NEXT);
      InputStream in=s.getInputStream();
      synchronized(this){if(epoch!=n)return;connected=true;state="ready";detail=way==1?"RFCOMM SPP":"RFCOMM SPP "+way;}
      byte[] b=new byte[2048];int count;

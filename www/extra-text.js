@@ -71,5 +71,5 @@ regained:['terug','regained','zurück','récupéré'],price:['Stroomprijs per kW
  chargeSlow:["Schatting met het huidige vermogen. Aan het eind gaat laden vaak langzamer.", "Estimate at the present power. Charging often slows down near the end.", "Schätzung mit der aktuellen Leistung. Gegen Ende lädt es oft langsamer.", "Estimation à la puissance actuelle. La fin de charge est souvent plus lente."]
 }
 extraText.oldView[0]='Werk “Android System WebView” bij via de Play Store. De versie op dit apparaat is te oud, waardoor de app er vreemd kan uitzien.'
-function xt(key){return extraMore[locale]?.[key]||extraText[key][Math.max(0,['nl','en','de','fr'].indexOf(locale))]}
+function xt(key){return laterText[locale]?.[key]||extraMore[locale]?.[key]||extraText[key][Math.max(0,['nl','en','de','fr'].indexOf(locale))]}
 if(typeof module!=='undefined')module.exports={extraText}

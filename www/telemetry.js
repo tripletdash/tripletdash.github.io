@@ -18,7 +18,7 @@ function registerSignals(){
  s(0,'speed','speed','km/h','215','U₀ / 128','OZ',b=>be(b,0)<25600?be(b,0)/128:null)
  s(0,'cluster','speed (412)','km/h','412','B1 · EU (km)','ZD',b=>b[1]<255?b[1]:null)
  s(0,'odo','total km','km','412','B2 × 65536 + U₃ · EU (km)','OZ',b=>b[2]<255?b[2]*65536+be(b,3):null)
- s(0,'range','range','km','346','B7 · km / mi','OZ',b=>b[7]<255?b[7]*(typeof Pack!=='undefined'&&Pack.milesDash?1.609344:1):null,'estimated')
+ s(0,'range','range','km','346','B7','OZ',b=>b[7]<255?b[7]*(typeof Pack!=='undefined'&&Pack.milesDash?1.609344:1):null,'estimated')
  s(0,'park','brake P','','346','(B4 & 32) / 32','O',b=>b[4]<255?(b[4]&32)/32:null)
  s(0,'gear','gear','','418','B0 · 50=P 52=R 4E=N 44=D 83=B 32=C (hex)','O',b=>({80:'P',82:'R',78:'N',68:'D',131:'B',50:'C'})[b[0]])
  for(const i of [0,1]){
@@ -53,7 +53,7 @@ function registerSignals(){
  for(const [k,label,i,mask,shift] of [['AC','AC',0,128,7],['recirc','air ↻',0,64,6],['max','heat MAX',0,32,5],['level','heat',0,15,0],['vent','fan',1,15,0],['dir','air flow',1,240,4]]){
   s(4,k,'HVAC '+label,'','3A4','(B'+i+' & 0x'+mask.toString(16)+') >> '+shift,'OZ',b=>b[i]<255?(b[i]&mask)>>shift:null)
  }
- for(const [key,mask] of [['highBeam',4],['drivingLights',32],['drivingLights 2',64]])s(4,'lamp'+mask,key,'','424','(B1 & '+mask+') / '+mask,'OD',b=>b[1]<255?(b[1]&mask )/mask:null)
+ for(const [key,mask] of [['highBeam',4],['drivingLights',32],['side',64]])s(4,'lamp'+mask,key,'','424','(B1 & '+mask+') / '+mask,'OD',b=>b[1]<255?(b[1]&mask )/mask:null)
  for(const [key,mask] of [['front',8],['rear',16]])s(4,'fog'+mask,'fog '+key,'','424','(B0 & '+mask+') / '+mask,'OZ',b=>b[0]<255?(b[0]&mask)/mask:null)
  s(4,'lock','doors locked','','424','(B2 & 64) / 64','O',b=>b[2]<255?(b[2]&64)/64:null)
 }

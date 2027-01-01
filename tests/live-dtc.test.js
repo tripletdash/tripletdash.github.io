@@ -44,6 +44,7 @@ function bench({stn=false,no=null,car={},ecu={},mute=()=>false}={}){
  const state={gear:'50',speed:'0000',charge:'00',...car}
  const modules={751:{rx:'752',codes:[0xd113],status:0xe0},761:{rx:'762',codes:[0x1ac6,0xd926,0xd073,0x1aa7],status:0x20},...ecu}
  let t=0,rx='',header='',filter='',monitoring='',caf=false,mask='7FF'
+ let allow=[],skip=stn?1:0
  const sent=[],pack=new Pack(),log=[]
  const elm=new Elm(x=>log.push(x),()=>{},pack,false,'')
  const frames=(id,payload)=>{
@@ -56,10 +57,13 @@ function bench({stn=false,no=null,car={},ecu={},mute=()=>false}={}){
  const answer=c=>{
   const m=modules[header]
   if(!m||m.rx!==filter||m.off)return ['NO DATA']
+  // An OBDLink LX keeps its list of allowed messages for the answers too, until a reset.
+  if(stn&&allow.length&&!allow.includes(m.rx))return ['NO DATA']
   a.ok(caf,'request without CAN auto format')
   if(m.before)m.before(c)
   if(c==='1092'){m.session=true;return frames(m.rx,[0x50,0x92])}
   if(c==='1081'){m.session=false;return frames(m.rx,[0x50,0x81])}
+  if(c==='2101'){a.equal(header,'761');return m.battery?frames(m.rx,m.battery):frames(m.rx,[0x7f,0x21,0x11])}
   if(c==='1A87')return m.id?frames(m.rx,[0x5a,0x87,...m.id]):frames(m.rx,[0x7f,0x1a,0x11])
   if(c==='1800FF00'){
    if(m.needsSession&&!m.session)return frames(m.rx,[0x7f,0x18,0x80])
@@ -83,6 +87,9 @@ function bench({stn=false,no=null,car={},ecu={},mute=()=>false}={}){
    for(const [id,p] of Object.entries(all))if((c==='STM'||(parseInt(id,16)&parseInt(mask,16))===(parseInt(filter,16)&parseInt(mask,16)))&&p.length)rx+=id+p+'\r'
    return
   }
+  if(c==='STFCP')allow=[]
+  if(c.startsWith('STFAP'))allow.push(c.slice(5,8))
+  if(c==='ATZ'){if(sent.length>5&&skip-->0){rx+='STOPPED\r\r>';return}allow=[];caf=true;rx+='ELM327 V2.3\r\r>';return}
   if(c.startsWith('ATCRA')){filter=c.slice(5);mask='7FF'}
   if(c.startsWith('ATCM'))mask=c.slice(4)
   if(c.startsWith('ATCF'))filter=c.slice(4)
@@ -130,6 +137,12 @@ for(const stn of [false,true])test('full scan and return to monitoring '+(stn?'S
  const later=b.sent.slice(mark).map(x=>x.c)
  a.ok(later.includes(stn?'STM':'ATMA'));a.ok(later.every(c=>/^(AT|ST)| /.test(c)))
  a.equal(b.pack.get('V',b.now()),344.8)
+})
+test('the battery computer tells its measured capacity in tenths, and a doubtful answer is not used',async()=>{
+ const p=Array(40).fill(1);p[0]=0x61;p[1]=1;p[29]=1;p[30]=0xb3;p[31]=0;p[32]=0xda
+ const b=bench({ecu:{761:{rx:'762',codes:[],status:0,battery:p}}});b.run(60);const r=await b.drive(b.job().scan([by('EV-ECU'),by('BMU')]))
+ const text=r.modules.find(m=>m.name==='BMU').battery;a.equal(live.batteryAh(text,50,43),43.5);a.equal(live.batteryAh(text,50,90),43.5);a.equal(live.batteryAh(text,95,90),null)
+ a.equal(b.sent.filter(x=>x.c==='2101').length,1);for(const bad of ['7F 21 11','','61 01 00'])a.equal(live.batteryAh(bad,50,43),null)
 })
 test('clear: one request, session first, re-read decides, monitoring resumes',async()=>{
  const b=bench();b.run(60)
